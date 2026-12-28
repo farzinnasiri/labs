@@ -29,7 +29,7 @@ const bundles = {
 }
 const desktop = { width: 1440, height: 900 }
 const host = '127.0.0.1', port = 5204
-const mount = request==='nested' || request==='visit' ? '/regard/' : '/'
+const mount = process.env.STUDY_BASE || (request==='nested' || request==='visit' ? '/watching-eye/' : '/')
 const server = await preview({
   preview:{ host, port, strictPort: true },
   configFile:false, base:mount, logLevel:'error',
@@ -57,7 +57,12 @@ async function capture(mode,output) {
   const arrival = mode==='arrival' || mode==='nested'
   if (arrival) await context.addInitScript(observeArrival)
   if (mode === 'camera') await context.addInitScript(installCameraFixture)
-  if (mode === 'mic') await context.addInitScript(installMicFixture)
+  if (mode === 'mic') {
+    // Keep the original microphone-only baseline. The separate sound
+    // study checks the live output and microphone together.
+    await context.addInitScript(()=>localStorage.setItem('watching-eye:muted','1'))
+    await context.addInitScript(installMicFixture)
+  }
   const page = await context.newPage()
   page.setDefaultTimeout(4500)
   const errors = []
@@ -334,7 +339,7 @@ async function capture(mode,output) {
   if (profile) { stats.profile = await page.evaluate(()=>endProfile()); console.log(stats.profile) }
   console.log(stats.timing)
   if (mode==='verify') {
-    await page.goto(origin)
+    await page.goto(origin+mount)
     await page.locator('main.live').waitFor()
     assert.equal(await page.evaluate(()=>typeof window.study),'undefined')
     await page.mouse.move(820,447)

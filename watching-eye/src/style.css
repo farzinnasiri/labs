@@ -80,11 +80,20 @@ canvas {
 }
 #camera { right: max(2.5vw, env(safe-area-inset-right) + 10px) }
 #mic { left: max(2.5vw, env(safe-area-inset-left) + 10px) }
+#sound {
+  bottom: auto;
+  top: max(4.5vh - 12px, env(safe-area-inset-top) + 10px);
+  right: max(2.5vw, env(safe-area-inset-right) + 10px);
+  width: 44px;
+  justify-content: center;
+}
+#sound .cross, #sound.muted .waves { display: none }
+#sound.muted .cross { display: block }
 .device[hidden] { display: none }
 .device svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 4px #0e0805) }
 .device[aria-pressed=true] svg :is(circle,rect) { fill: currentColor }
-.dormant:not(.invite) .device[aria-pressed=false]:not(:focus-visible):not(:hover),
-.lit .device[aria-pressed=false]:not(:focus-visible) {
+.dormant:not(.invite) .device:not([aria-pressed=true],:focus-visible,:hover,.feedback),
+.lit .device:not([aria-pressed=true],:focus-visible,.feedback) {
   pointer-events: none;
   opacity: 0;
 }
@@ -105,6 +114,12 @@ button:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; bo
 }
 #privacy { right: max(2.5vw + 12px, env(safe-area-inset-right) + 22px); text-align: right }
 #mic-privacy { left: max(2.5vw + 12px, env(safe-area-inset-left) + 22px) }
+#sound-help {
+  top: max(4.5vh + 1px, env(safe-area-inset-top) + 23px);
+  bottom: auto;
+  right: max(2.5vw + 46px, env(safe-area-inset-right) + 56px);
+}
+#sound:is(:focus-visible,.feedback) + #sound-help { opacity: .95 }
 #notice {
   top: max(4vh, env(safe-area-inset-top) + 10px);
   left: 16px;
@@ -120,11 +135,15 @@ button:focus-visible { outline: 1px solid currentColor; outline-offset: -2px; bo
 main:has(.device:focus-visible, #notice span:not(:empty)) .cue.show { opacity: 0 }
 @media (hover: hover) {
   .device[aria-pressed=false]:hover + .explain { opacity: .95 }
+  #sound:hover + #sound-help { opacity: .95 }
   main:has(.device:hover) .cue.show { opacity: 0 }
 }
 @media (max-width: 680px) {
   .cue { bottom: max(4.5vh + 43px, env(safe-area-inset-bottom) + 63px) }
-  #camera { right: max(5vw - 12px, env(safe-area-inset-right) + 8px) }
+  #camera, #sound { right: max(5vw - 12px, env(safe-area-inset-right) + 8px) }
+  #sound-help { right: max(5vw + 34px, env(safe-area-inset-right) + 54px) }
+  main:has(#notice span:not(:empty)) #sound-help { opacity: 0 }
+  #notice { padding-inline: 40px }
   #mic { left: max(5vw - 12px, env(safe-area-inset-left) + 8px) }
 }
 @media (prefers-reduced-motion: reduce) {

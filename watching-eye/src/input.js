@@ -1,6 +1,6 @@
 // Keep touch tracking, a held penlight and a two-finger approach exclusive.
 // Moving a finger before the long press lets it guide the gaze in the dark.
-export function connectInput(canvas, eye, stopDevices) {
+export function connectInput(canvas, eye, stopDevices, lightChanged) {
   const pointers = new Map()
   let pinch, hold, keyDown = false, pointerLamp = false
   let usedLight = false, approached = false, cueAt = Infinity
@@ -17,6 +17,7 @@ export function connectInput(canvas, eye, stopDevices) {
       caption.textContent = touch ? 'Pinch closer' : 'Scroll closer'
     }
     eye.light(on)
+    lightChanged(on)
   }
   function point(e) {
     eye.point(e.clientX/canvas.clientWidth,e.clientY/canvas.clientHeight)
