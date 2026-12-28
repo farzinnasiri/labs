@@ -1,0 +1,13 @@
+{
+  "name": "labs",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "build": "sh scripts/build.sh",
+    "deploy": "pnpm build && cf deploy ./dist"
+  },
+  "devDependencies": {
+    "cf": "1.4.0"
+  }
+}

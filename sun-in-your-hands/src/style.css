@@ -1,0 +1,47 @@
+:root {
+  color-scheme: dark;
+  background: #101725;
+  color: #fff5dc;
+  font: normal 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  overscroll-behavior: none;
+}
+body { margin: 0; overflow: hidden; }
+main, canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+main { background: linear-gradient(#152038, #493847 35%, #c57245 55%, #17273a 77%); }
+canvas { display: block; outline: 0; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+canvas:focus-visible { outline: 1px solid #fff9; outline-offset: -5px; }
+/* A small first-frame still covers the empty drawing buffer during transfer. */
+#opening img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 56.5% 41.7%;
+  pointer-events: none;
+}
+#hint, #status, #opening::after {
+  position: absolute;
+  text-shadow: 0 1px 5px #000b, 0 2px 18px #000b;
+  text-align: center;
+  inset: auto 1.5rem max(5.5%,env(safe-area-inset-bottom)) 1.5rem;
+  pointer-events: none;
+}
+#hint { opacity: 0; font-size: 14px; letter-spacing: .04em; }
+#hint.show { animation: hint 5.2s 1.7s ease both; }
+@keyframes hint { 0%,100% { opacity: 0; } 18%,77% { opacity: .82; } }
+#opening::after {
+  content: "Loading…";
+  opacity: 0;
+  animation: loading .3s 2s forwards;
+}
+@keyframes loading { to { opacity: .9; } }
+main:has(#status:not([hidden])) #opening::after { display: none; }
+#status { background: #101725cc; width: fit-content; margin: auto; padding: .5em 1em; }
+@media (prefers-reduced-motion: reduce) {
+  #hint.show { animation-timing-function: steps(1,end); animation-delay: 0s; }
+}

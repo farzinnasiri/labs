@@ -1,0 +1,260 @@
+:root {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  color: #edfbf8;
+  background: #10232a;
+  color-scheme: dark;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: #23332f;
+  transition: color 0.45s;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+main {
+  position: fixed;
+  inset: 0;
+  --space: clamp(22px, 3.2vw, 58px);
+  user-select: none;
+  -webkit-user-select: none;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  outline: none;
+  cursor: grab;
+  -webkit-tap-highlight-color: transparent;
+}
+canvas:active {
+  cursor: grabbing;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: absolute;
+  top: max(var(--space), env(safe-area-inset-top));
+  left: var(--space);
+  pointer-events: none;
+}
+h1 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.24em;
+}
+#hint {
+  position: absolute;
+  left: var(--space);
+  bottom: max(calc(var(--space) * 0.75 + 17px), calc(env(safe-area-inset-bottom) + 32px));
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+  color: inherit;
+  transition: opacity 0.65s;
+  pointer-events: none;
+}
+#hint.used {
+  opacity: 0;
+}
+nav {
+  position: absolute;
+  right: var(--space);
+  bottom: max(calc(var(--space) * 0.75), calc(env(safe-area-inset-bottom) + 15px));
+  display: flex;
+  gap: 12px;
+}
+button {
+  position: relative;
+  display: grid;
+  width: 50px;
+  height: 50px;
+  place-content: center;
+  border: 1px solid #2035325e;
+  border-radius: 50%;
+  background-color: #fefff51a;
+  color: inherit;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    transform 0.2s;
+  touch-action: manipulation;
+}
+button::before {
+  content: attr(data-caption);
+  position: absolute;
+  bottom: calc(100% + 13px);
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  color: inherit;
+  left: 50%;
+  transform: translate(-50%, 3px);
+  transition:
+    opacity 0.16s,
+    transform 0.2s;
+  pointer-events: none;
+  opacity: 0;
+}
+@media (hover: hover) {
+  button:hover::before,
+  button:focus-visible::before {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+.sun,
+[aria-pressed='true'] .moon {
+  display: none;
+}
+[aria-pressed='true'] .sun {
+  display: block;
+}
+button:hover {
+  background-color: #cfffef24;
+}
+button:active {
+  transform: scale(0.91);
+}
+button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+#notice {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(80%, 420px);
+  transform: translate(-50%, -50%);
+  font-size: 17px;
+  line-height: 1.5;
+  text-align: center;
+}
+@media (max-width: 630px) {
+  header {
+    gap: 9px;
+    top: max(32px, env(safe-area-inset-top));
+  }
+  h1 {
+    font-size: 13px;
+  }
+  body:not(.night) header {
+    text-shadow:
+      0 0 4px #fffffac4,
+      0 0 8px #fffffab0;
+  }
+  header svg {
+    width: 30px;
+  }
+  #hint {
+    bottom: max(17%, calc(100px + env(safe-area-inset-bottom)));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+}
+@media (max-height: 520px) {
+  #hint {
+    bottom: 4%;
+  }
+}
+
+body.night {
+  color: #edfbf8;
+}
+.night button {
+  border-color: #ecffff55;
+  background-color: #16363b22;
+}
+#notice {
+  color: #edfbf8;
+}
+
+.thaw,
+[aria-pressed='true'] .snow {
+  display: none;
+}
+[aria-pressed='true'] .thaw {
+  display: block;
+}
+.freezing #freeze {
+  background: #d9fcff5e;
+  border-color: #cefbffad;
+  color: #123e50;
+}
+.night.freezing #freeze {
+  background: #3984a94b;
+  color: #d5fbff;
+}
+@media (max-width: 630px) and (min-height: 521px) {
+  nav {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: max(6%, calc(22px + env(safe-area-inset-bottom)));
+  }
+  #hint {
+    bottom: max(15.7%, calc(101px + env(safe-area-inset-bottom)));
+  }
+}
+
+header,
+nav {
+  transition:
+    opacity 0.28s,
+    visibility 0.28s;
+}
+.clean header,
+.clean nav,
+.clean #hint,
+.inspecting header {
+  opacity: 0;
+  visibility: hidden;
+}
+.inspecting:not(.night) button {
+  background: #f6faf1ac;
+  backdrop-filter: blur(11px);
+}
+@keyframes coldHint {
+  0%,
+  28%,
+  100% {
+    opacity: 0;
+  }
+  36%,
+  85% {
+    opacity: 1;
+  }
+}
+#hint.breaking {
+  animation: coldHint 8s both;
+}
+button::before {
+  white-space: nowrap;
+}
+@media (prefers-reduced-motion: reduce) {
+  header,
+  nav,
+  body,
+  #hint,
+  button,
+  button::before {
+    transition: none;
+  }
+}
+.unsupported {
+  color: #edfbf8;
+}
+.unsupported nav,
+.unsupported #hint,
+.unsupported canvas {
+  display: none;
+}
+.unsupported #notice {
+  max-width: 29em;
+  line-height: 1.55;
+}

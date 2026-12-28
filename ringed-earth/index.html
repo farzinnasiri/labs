@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#141b26" />
+    <meta name="description" content="Stand beneath Saturn's rings on Earth. Watch sunlight move across the ice from the Venetian lagoon to the lighthouse at Seal Point." />
+    <link rel="icon" type="image/svg+xml" href="./planet.svg" />
+    <title>Ringed Earth</title>
+  </head>
+  <body>
+    <main>
+      <canvas id="sky" aria-label="View of Earth with Saturn-like rings. Drag sideways to move time. Shift-drag or use two fingers to look around. Scroll or pinch to zoom."></canvas>
+      <div id="glimpse" aria-hidden="true"></div>
+      <div id="status" role="status" hidden>Opening the sky…</div>
+      <noscript>Turn on JavaScript to explore the sky.</noscript>
+      <div id="interface" class="loading" hidden>
+        <header>
+          <button class="brand" id="compare" aria-label="Show rings" aria-pressed="true" title="Toggle the rings (R)">
+            <svg viewBox="0 0 48 48" width="43" height="43" class="planet" aria-hidden="true">
+              <g transform="rotate(-27 24 24)">
+                <circle cx="24" cy="24" r="13.8" />
+                <path class="orbit" d="M37 19.8C51 20.9 50 28.9 24 28.9S-3 20.9 11 19.8M37 21.1C50 22.6 43 26.4 24 26.4S-2 22.6 11 21.1"/>
+              </g>
+            </svg>
+            <span>Ringed Earth</span>
+          </button>
+          <div class="top-tools">
+            <button class="tool" id="about-button" aria-label="About this sky" aria-controls="about" aria-expanded="false" title="About this sky">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 16v-5M12 7.5v.1" stroke-width="1.85"/></svg>
+            </button>
+            <button class="tool" id="clean" aria-label="Hide controls" title="Hide controls (H)">
+              <svg viewBox="0 0 24 24"><path d="M1.7 12q4.3-7 10.3-7t10.3 7q-4.3 7-10.3 7T1.7 12Z"/><circle cx="12" cy="12" r="3.15"/></svg>
+            </button>
+            <button class="tool" id="fullscreen" aria-label="Enter fullscreen" title="Fullscreen (F)">
+              <svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>
+            </button>
+          </div>
+        </header>
+        <footer>
+          <button class="location disclosure" id="place-button" aria-controls="place" aria-expanded="false">
+            <span class="headline"><span id="city"></span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></span>
+            <span class="subline" id="coordinates"></span>
+          </button>
+          <div class="clock">
+            <button id="play" aria-label="Play time-lapse" title="Play or pause time (Space)">
+              <svg viewBox="0 0 24 24" class="triangle"><path d="M8 5.2q0-1.1 1-.56l11 6.78q.97.58 0 1.16L9 19.36q-1 .56-1-.56Z"/></svg>
+              <svg viewBox="0 0 24 24" class="pause"><path d="M7.25 5.5v13m9.5-13v13"/></svg>
+            </button>
+            <div class="ruler">
+              <span id="guide" aria-hidden="true">Drag the sky to move time</span>
+              <output id="time" for="hours"></output>
+              <canvas id="dial" aria-hidden="true"></canvas>
+              <input id="hours" type="range" min="0" max="1439" step="1" aria-label="Local solar time" />
+            </div>
+          </div>
+          <button class="date disclosure" id="date-button" aria-expanded="false" aria-controls="date">
+            <svg class="year-icon" viewBox="0 0 42 42" aria-hidden="true">
+              <circle cx="21" cy="21" r="15.7" stroke-opacity=".65"/>
+              <circle cx="21" cy="21" r="4.3" fill="currentColor" stroke="none"/>
+              <g id="earth-orbit"><circle cx="21" cy="5.3" r="3.3" fill="currentColor" stroke="none"/></g>
+            </svg>
+            <span class="date-text">
+              <span class="headline"><span id="calendar"></span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></span>
+              <span class="subline" id="season"></span>
+            </span>
+          </button>
+        </footer>
+        <section class="popover" id="place" aria-label="Location and latitude" hidden>
+          <div class="options" id="locations"></div>
+          <div class="latitude">
+            <label for="lat">Latitude <output id="latitude" for="lat"></output></label>
+            <input id="lat" class="slider" type="range" min="-90" max="90" value="45.4" step="0.1" aria-label="Observer latitude" />
+            <div class="ends"><button data-lat="-90">South Pole</button><button data-lat="0">Equator</button><button data-lat="90">North Pole</button></div>
+          </div>
+        </section>
+        <section class="popover" id="date" aria-label="Date and season" hidden>
+          <div class="date-slider">
+          <label for="year">Day of the year <output id="day" for="year"></output></label>
+          <input id="year" class="slider" type="range" min="1" max="365" value="172" step="1" />
+          <div class="ends"><span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Dec</span></div>
+          </div>
+          <div id="seasons" class="options"></div>
+        </section>
+        <section class="popover" id="about" aria-label="About this sky" hidden>
+          <h1>What if Earth had<br/>Saturn’s rings?</h1>
+          <p>These bands of ice orbit above the equator. From there, they’d look like a fine line. Near either pole they’d disappear below the horizon.</p>
+          <p>After sunset, Earth’s shadow crosses the ice. In winter, the rings cast a shadow of their own.</p>
+          <button class="moment" id="shadow">Watch Earth’s shadow <span aria-hidden="true">→</span></button>
+          <button class="moment" id="gap">See the Sun cross a gap <span aria-hidden="true">→</span></button>
+          <div class="help">Drag the sky sideways to move time. Shift-drag or use two fingers to look around. Pinch or scroll to zoom. Tap the sky for controls, or the planet to hide the rings.</div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

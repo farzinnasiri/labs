@@ -1,0 +1,20 @@
+node_modules/
+dist/
+.DS_Store
+*.local
+.vite/
+.cache/
+.work/
+.tmp/
+tmp/
+
+# Working files that stay on the machine
+progress/
+.local/
+.heavy/
+heavy
+briefs/
+NOTES.md
+
+# Cloudflare build output
+.cloudflare/

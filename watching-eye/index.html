@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100b0b">
+  <meta name="description" content="A close encounter. Move, hold a light, or come nearer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23191513'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%237c9b8e'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23090301'/%3E%3Ccircle cx='22' cy='22' r='4' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preload" href="./materials/orbit.webp" as="image">
+  <link rel="preload" href="./materials/stroma.webp" as="image">
+  <link rel="preload" href="./materials/fold.webp" as="image">
+  <link rel="stylesheet" href="/src/style.css">
+  <title>Watching Eye</title>
+</head>
+<body>
+  <main>
+    <canvas id="eye" tabindex="0" role="application" aria-label="An eye follows your movements. Hold for light, scroll or pinch to get closer. Use arrow keys, Space, plus and minus on a keyboard."></canvas>
+    <div id="hint" class="cue" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
+        <circle cx="12" cy="12" r="4.25"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3m-3 6-2-2M6 6 5 5m14 0-2 2M7 17l-2 2"/>
+      </svg>
+      Hold for light
+    </div>
+    <div id="near" class="cue" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <circle cx="10.5" cy="10.5" r="6.8"/><path d="M15.7 15.7 21 21M10.5 7.6v5.8M7.6 10.5h5.8"/>
+      </svg>
+      <span></span>
+    </div>
+    <button id="mic" class="device" type="button" aria-pressed="false" aria-describedby="mic-privacy" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+        <rect x="8.5" y="2.5" width="7" height="12.25" rx="3.5"/>
+        <path d="M5 10.7a7 7 0 0 0 14 0M12 17.8v3.7M9 21.5h6"/>
+      </svg>
+      <span>Use mic</span>
+    </button>
+    <div id="mic-privacy" class="explain">Blow gently. Audio stays on this device.</div>
+    <button id="camera" class="device" type="button" aria-pressed="false" aria-describedby="privacy" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round">
+        <path d="M5 6.5h2.5L9 4.3h6l1.5 2.2H19a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Z"/>
+        <circle cx="12" cy="12.75" r="4.15"/>
+      </svg>
+      <span>Use camera</span>
+    </button>
+    <div id="privacy" class="explain">See your reflection. Video stays on this device.</div>
+    <div id="notice" role="status">
+      <span></span>
+      <button id="puff" type="button" hidden>Try a puff</button>
+    </div>
+    <p id="status" role="status" hidden></p>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

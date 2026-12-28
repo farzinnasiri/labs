@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#131b2b">
+    <meta name="description" content="Drag the Sun through a mountain valley, from the first light on the snow to the stars over the lake.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23112739'/%3E%3Ccircle cx='16' cy='14' r='8' fill='%23ffcb79'/%3E%3Cpath d='M4 23h24M9 26h14' stroke='%23ffcb79' stroke-width='1.5'/%3E%3C/svg%3E">
+    <title>Sun in Your Hands</title>
+  </head>
+  <body>
+    <main>
+      <canvas tabindex="0" aria-label="Mountain lake. Drag the Sun, or press anywhere to move it. Arrow keys move the Sun. Home returns to sunset." aria-describedby="hint"></canvas>
+      <picture id="opening" aria-hidden="true">
+        <source media="(max-aspect-ratio: 4/5)" srcset="/start-portrait.webp">
+        <img src="/start-valley.webp" fetchpriority="high" alt="">
+      </picture>
+      <div id="hint">Drag the sun</div>
+      <div id="status" role="status" hidden></div>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

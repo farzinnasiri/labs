@@ -1,0 +1,17 @@
+{
+  "name": "watching-eye",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "vite --port 5204 --strictPort --host 127.0.0.1",
+    "build": "vite build --base=./",
+    "preview": "vite preview --port 5204 --strictPort --host 127.0.0.1",
+    "check": "node --test --test-concurrency=1",
+    "capture": "node scripts/capture.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.55.0",
+    "vite": "^7.1.0"
+  }
+}

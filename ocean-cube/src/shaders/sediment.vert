@@ -1,0 +1,51 @@
+attribute vec4 aSeed;
+uniform vec2 uSize;
+uniform vec4 uSources[PULSES];
+uniform vec2 uCurrent[PULSES];
+uniform sampler2D uBed;
+varying vec4 vHaze;
+varying vec3 vPattern;
+void main(){
+  int slot=int(aSeed.x);
+  vec4 source=uSources[slot];
+  float k=aSeed.y, size=aSeed.z, billow=aSeed.w;
+  float age=uTime-source.z-.143*(1.-k);
+  // A damped launch approaches terminal velocity. The heaviest material
+  // returns first, leaving a slower pale veil in the channel for a few beats.
+  float terminal=mix(.064+.139*size,.055+.026*size,billow);
+  float drag=mix(2.62+size*.7,2.38,billow);
+  float velocity=(.433+1.53*k*k)*source.w*(1.-billow*.22);
+  float integrated=(1.-exp(-drag*max(0.,age)))/drag;
+  float rise=(velocity+terminal)*integrated-terminal*age;
+  gl_Position=vec4(-4.,-4.,0.,1.);
+  gl_PointSize=1.;
+  vHaze=vec4(0.);
+  vPattern=vec3(0.);
+  if(age<0. || age>8.5 || rise<.002)return;
+  float phase=position.z;
+  vec2 origin=clamp(source.xy+position.xy*(.12+.241*source.w),vec2(-.933),vec2(.933));
+  vec2 spin=vec2(cos(phase+2.18*age),sin(phase+2.18*age));
+  float drift=1.-exp(-age*1.41);
+  vec2 curl=(.118*position.xy+.067*spin)*source.w;
+  vec2 displaced=origin+drift*(uCurrent[slot]+curl);
+  vec2 xz=clamp(displaced,vec2(-.941),vec2(.941));
+  float bed=texture2D(uBed,xz/(2.*edge)+.5).r;
+  float y=bed+.009+rise;
+  if(y>sea(xz)-.02)return;
+  vec3 p=vec3(xz.x,y,xz.y);
+  float ca=caustic(focusUV(p));
+  float v=smoothstep(.0,.036,rise)*(1.-smoothstep(5.2,8.5,age));
+  v*=1.-smoothstep(.0,.065,length(displaced-xz));
+  float light=.61+.25*k+.95*ca+.094*sin(phase+age*7.);
+  vec3 color=mix(vec3(.7,.57,.45),vec3(.992,.939,.771),k)*light;
+  color=mix(color,mix(vec3(.392,.423,.389),vec3(.689,.719,.622),k),billow);
+  color=mix(color,color*vec3(.19,.46,.66)+vec3(.028,.081,.167)*ca,uNight);
+  float opacity=mix(.65+.26*size,.098+.027*size,billow);
+  vHaze=vec4(color,opacity*v*(1.-smoothstep(1.2,5.63,age)*.74));
+  vPattern=vec3(billow,phase,age);
+  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+  float radius=mix(.0012+.0026*size*size,(.056+.099*size)*(.72+.68*drift),billow);
+  float pixel=radius*uSize.y*projectionMatrix[1].y/gl_Position.w;
+  gl_PointSize=clamp(pixel,1.31,190.);
+  if(billow<.5)vHaze.a*=min(pixel,1.);
+}

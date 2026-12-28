@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12272b" />
+    <meta
+      name="description"
+      content="A miniature living reef in hand-blown glass. Pick it up, rock the water and watch it settle."
+    />
+    <link rel="icon" type="image/svg+xml" href="./wave.svg" />
+    <title>Ocean Cube</title>
+    <link rel="stylesheet" href="./src/main.css" />
+  </head>
+  <body>
+    <main>
+      <canvas
+        id="ocean"
+        tabindex="0"
+        aria-label="An ocean in a glass cube. Drag to tilt, tap to ripple the water, or press Space to shake. Use arrow keys for a gentle tilt. Pinch or scroll to look closer. Escape pulls back. N changes the light. F freezes or thaws the surface. While frozen, shake or tap the ice three times to break it. H hides or restores the controls."
+      ></canvas>
+      <header>
+        <svg
+          viewBox="0 0 42 32"
+          width="38"
+          height="30"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.6"
+          aria-hidden="true"
+        >
+          <path
+            d="M1 14c8 2 15-1 19-6 7-8 17-5 20 2-4-3-10-2-13 3C21 22 9 21 1 17M3 22c8 4 22 4 28-5 3-4 6-5 10-3M8 28c10 3 21 0 27-7 2-3 4-3 6-3"
+          />
+        </svg>
+        <h1>Ocean Cube</h1>
+      </header>
+      <div id="hint" role="status">Drag to tilt &nbsp; / &nbsp; Tap to ripple</div>
+      <nav aria-label="Ocean controls">
+        <button
+          id="eclipse"
+          aria-label="Moonlight"
+          aria-pressed="false"
+          data-caption="Moonlight"
+          aria-keyshortcuts="N"
+        >
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 28 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.55"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              class="moon"
+              d="M12 3.6a10.5 10.5 0 1 0 12.4 12.7A9.1 9.1 0 0 1 12 3.6Zm7.8-.5v5m-2.5-2.5h5"
+            />
+            <g class="sun">
+              <circle cx="14" cy="14" r="5.4" />
+              <path d="M14 2v3m0 18v3M2 14h3m18 0h3M5.5 5.5l2 2m13 13 2 2m0-17-2 2m-13 13-2 2" />
+            </g>
+          </svg>
+        </button>
+        <button
+          id="freeze"
+          aria-label="Freeze the surface"
+          aria-pressed="false"
+          aria-keyshortcuts="F"
+          data-caption="Freeze"
+        >
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 28 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.47"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <g class="snow">
+              <path d="M14 2v24M10.8 4.6 14 8l3.2-3.4M10.8 23.4 14 20l3.2 3.4" />
+              <path transform="rotate(60 14 14)" d="M14 2v24M10.8 4.6 14 8l3.2-3.4M10.8 23.4 14 20l3.2 3.4" />
+              <path
+                transform="rotate(120 14 14)"
+                d="M14 2v24M10.8 4.6 14 8l3.2-3.4M10.8 23.4 14 20l3.2 3.4"
+              />
+            </g>
+            <g class="thaw">
+              <path d="M14 2.5c-1.6 4-7.5 9.5-7.5 15a7.5 7.5 0 0 0 15 0c0-5.5-5.9-11-7.5-15Z" />
+              <path d="M10 17a4 4 0 0 0 3.3 4.1" />
+            </g>
+          </svg>
+        </button>
+        <button id="swell" aria-label="Shake the cube" data-caption="Shake" aria-keyshortcuts="Space">
+          <svg
+            width="26"
+            height="26"
+            viewBox="0 0 32 32"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M9 10l12-3 3 13-12 3zM4 13l2 9M28 17l-2-9" />
+          </svg>
+        </button>
+      </nav>
+      <div id="notice" role="status" hidden></div>
+    </main>
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "name": "ringed-earth",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5201 --strictPort",
+    "build": "vite build --base ./",
+    "preview": "vite preview --host 127.0.0.1 --port 5201 --strictPort",
+    "test": "node --test",
+    "capture": "node scripts/capture.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "sharp": "0.35.6",
+    "vite": "8.4.6"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "6.0.0",
+    "@fontsource-variable/newsreader": "6.0.0"
+  }
+}

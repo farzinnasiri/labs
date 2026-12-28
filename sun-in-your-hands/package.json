@@ -1,0 +1,19 @@
+{
+  "name": "sun-in-your-hands",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "scripts": {
+    "dev": "vite --port 5202 --strictPort --host 127.0.0.1",
+    "build": "vite build --base ./",
+    "preview": "vite preview --port 5202 --strictPort --host 127.0.0.1",
+    "bake": "sh scripts/bake.sh",
+    "test": "node --test scripts/motion.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.57.0",
+    "vite": "^7.3.0"
+  }
+}

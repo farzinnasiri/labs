@@ -1,0 +1,13 @@
+  float w=dimensions.y;
+  float l=dimensions.x;
+  vec2 p=local.xy;
+  vec2 s=vec2(sign(p.x), sign(p.y-.5*l));
+  vec2 taper=vec2(cuts.y-cuts.x,l-cuts.z-cuts.w);
+  vec2 base=normalize(vec2(cuts.z,cuts.x));
+  vec2 end=normalize(vec2(cuts.w,cuts.y));
+  float halfSpan=cuts.x+taper.x*clamp((p.y-cuts.z)/taper.y,0.,1.);
+  vec3 cut=vec3(halfSpan-abs(p.x),p.y*base.y-abs(p.x)*base.x,(l-p.y)*end.y-abs(p.x)*end.x);
+  float d=min(cut.x,min(cut.y,cut.z))/w;
+  vec2 outward=normalize(vec2(s.x*taper.y,-taper.x));
+  if(cut.y<=cut.x && cut.y<cut.z) outward=base*vec2(s.x,-1.);
+  if(cut.z<=cut.x && cut.z<=cut.y) outward=end*vec2(s.x,1.);
