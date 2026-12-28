@@ -62,6 +62,7 @@ export class Ice {
     if (!this.solidAt(x, z)) return false
     this.cracks[this.hits].set(x, z, 0, 1)
     this.hits++
+    this.onCrack?.(x, z, this.hits)
     if (this.hits === this.cracks.length) return this.shatter(x, z)
     return false
   }
@@ -74,6 +75,7 @@ export class Ice {
       for (let i = 0; i < this.mask.length; i++) this.released[i] = Math.round(255 * this.mask[i])
       this.releaseField.needsUpdate = true
       this.sinceBreak = 0
+      this.onBreak?.(x, z, this.amount)
     }
     this.target = false
     this.hits = 0

@@ -1,6 +1,7 @@
 import { FrameBudget } from './quality.js'
 import { Water } from './water.js'
 import { Motion } from './motion.js'
+import { OceanSound } from './sound/index.js'
 import { Engine, UnsupportedTarget } from './render.js'
 
 const canvas = document.getElementById('ocean')
@@ -11,6 +12,7 @@ const params = new URLSearchParams(location.search)
 
 function start() {
   const engine = new Engine(canvas, motion)
+  const sound = new OceanSound(motion, engine)
   let previous,
     handle,
     lost = false
@@ -32,6 +34,7 @@ function start() {
     motion.update(dt, elapsed)
     engine.update(dt, elapsed)
     engine.draw(dt, elapsed)
+    sound.update(dt)
     ticks++
   }
   function frame(now) {
@@ -74,6 +77,7 @@ function start() {
   resume()
   if (params.has('test')) {
     window.__pelagic = {
+      sound,
       motion,
       engine,
       water,

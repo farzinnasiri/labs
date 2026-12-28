@@ -222,6 +222,7 @@ export class Motion {
       return
     }
     this.water.impulse(x, z, 0.14, 4.45)
+    this.onWaterTap?.(x, z, depth)
     this.onDisturb?.(x, z, 1.04, depth)
   }
 
