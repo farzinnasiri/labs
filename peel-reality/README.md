@@ -2,7 +2,7 @@
 
 A still life stuck to your screen like a sticker. Grab a corner and peel. Underneath is the same scene, one step closer to what it really is: light, directions, triangles, points, equations, code and then nothing. With several sheets open, a gust of wind blows through every version of the world at once.
 
-**[Try it](https://labs.farzin.space/peel-reality/)**
+**[Try it](https://labs.farzin.space/peel-reality/)** or [watch the video](screenshots/peel-reality.mp4)
 
 ![Peeling off the picture](screenshots/peel.jpg)
 
