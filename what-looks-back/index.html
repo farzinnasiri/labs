@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>What Looks Back</title><meta name="description" content="An old mirror in an empty castle. It shows you what you most desire."><link rel="icon" href="data:,"><meta name="theme-color" content="#04050a">
+<style>
+@font-face{font-family:Fell;src:url(f/fell.woff2) format("woff2");font-display:block}
+@font-face{font-family:Fell;font-style:italic;src:url(f/fell-i.woff2) format("woff2");font-display:block}
+@font-face{font-family:Uncial;src:url(f/uncial.woff2) format("woff2");font-display:block}
+html,body{margin:0;height:100%;background:#04050a;overflow:hidden;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none;opacity:0;transition:opacity 1.8s ease}
+.on canvas{opacity:1}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:#d8bd8a;font:italic 21px Fell,Georgia,serif;transition:opacity 1s;pointer-events:none}.on #load{opacity:0}
+#line{position:fixed;left:0;right:0;bottom:max(3.2vh,env(safe-area-inset-bottom));text-align:center;color:#f6e6c6;font:clamp(20px,2.5vh + 4px,34px)/1.3 Fell,Georgia,serif;opacity:0;transition:opacity .9s;pointer-events:none;padding:0 6vw;text-shadow:0 0 4px #000,0 1px 14px #000,0 0 40px #000}
+#line.show{opacity:1}#line::before,#go::before{content:'';position:absolute;z-index:-1;left:50%;top:50%;width:min(620px,92vw);height:130px;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#04050ab8,#04050a5c 55%,transparent);pointer-events:none}#go::before{width:min(420px,80vw);height:110px}
+#go{position:fixed;left:50%;bottom:max(5vh,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:48px;padding:8px 30px 10px;background:none;border:0;color:#ffd890;font:italic clamp(21px,2.6vh + 4px,34px)/1.2 Fell,Georgia,serif;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .9s,color .3s;cursor:pointer;text-shadow:0 0 4px #000,0 0 18px #000,0 0 34px #ff9a3a55}
+#go.show{opacity:1;pointer-events:auto}#go.show:hover{color:#fff3d8}#go:focus-visible{outline:1px solid #ffd890;outline-offset:-4px}
+#keys{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#no{position:fixed;inset:0;display:none;place-items:center;color:#d8bd8a;font:18px Georgia,serif;text-align:center;padding:2em}
+</style><link rel="preload" as="fetch" crossorigin href="a/hall.glb"></head><body><div id="load">There is a light at the end of the hall</div><canvas id="c" aria-label="A tall gilded mirror in a dark castle hall"></canvas><div id="line" aria-live="polite"></div><button id="go" tabindex="-1"></button><div id="keys" role="group" aria-label="Answers"></div><div id="no">This mirror needs WebGL 2, which this browser does not offer.</div>
+<script type="module" src="/src/main.js"></script></body></html>

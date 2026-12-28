@@ -1,0 +1,7 @@
+{}  seeds 7001-7070
+  full      family survives  74% (±10)  world empty   1%  length median 105s (64-137)  under 60 s 4%  family at start 25/36/58  n 70  left 57
+  defiant   family survives  57% (±12)  world empty   7%  length median 99s (61-119)  under 60 s 3%  family at start 25/36/58  n 70  left 29
+  gentle    family survives  90% (±7)  world empty   0%  length median 96s (73-122)  under 60 s 3%  family at start 25/36/58  n 70  left 55
+  mixed     family survives  89% (±7)  world empty   1%  length median 98s (64-120)  under 60 s 3%  family at start 25/36/58  n 70  left 51
+  attentive family survives  89% (±7)  world empty   0%  length median 109s (78-128)  under 60 s 3%  family at start 25/36/58  n 70  left 63
+  idle      family survives  87% (±8)  world empty   0%  length median 146s (102-197)  under 60 s 0%  family at start 25/36/58  n 70  left 76

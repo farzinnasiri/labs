@@ -10,10 +10,10 @@ export class View {
     this.renderer.outputColorSpace = THREE.LinearSRGBColorSpace; this.renderer.autoClear = false; this.renderer.info.autoReset = false;
     this.scene = new THREE.Scene(); this.scene.matrixAutoUpdate = false;
     this.camera = new THREE.PerspectiveCamera(30, 1, 1, 420);
-    this.dpr = dpr; this.shade = 0;
+    this.dpr = dpr; this.shade = 0; this.scale = 1;
     // sky
     this.uMoon = { value: new THREE.Vector4(0.3, 0.4, -0.8, 0.04) };
-    const sky = new THREE.Mesh(tri, material({ depthWrite: false, depthTest: false, uniforms: { uInv: { value: new THREE.Matrix4() }, uMoon: this.uMoon, uSunDisc: (this.uSunDisc = { value: new THREE.Vector3() }), uGrab: (this.uGrab = { value: new THREE.Vector2() }) },
+    const sky = new THREE.Mesh(tri, material({ depthWrite: false, depthFunc: THREE.LessEqualDepth, uniforms: { uInv: { value: new THREE.Matrix4() }, uMoon: this.uMoon, uSunDisc: (this.uSunDisc = { value: new THREE.Vector3() }), uGrab: (this.uGrab = { value: new THREE.Vector2() }) },
       vertexShader: 'uniform mat4 uInv; out vec3 vD; void main(){ vec4 a = uInv*vec4(position.xy,1.,1.); vD = a.xyz/a.w - cameraPosition; gl_Position = vec4(position.xy, 1., 1.); }',
       fragmentShader: /* glsl */ `in vec3 vD; uniform vec4 uMoon; uniform vec3 uSunDisc; uniform vec2 uGrab;
       void main(){ vec3 d = normalize(vD); vec3 c = mix(uSkyLow, uSkyTop, 1. - exp(-max(d.y,0.)*9.)); float s = max(dot(d, uSunDisc), 0.);
@@ -21,12 +21,16 @@ export class View {
         float dr = uTime*.004*(1.+uRush*26.); for (int i = 0; i < 2; i++) { float hh = i == 0 ? .10 : .20; vec2 q = d.xz/(d.y + hh)*(i == 0 ? .85 : 1.5) + vec2(dr*(1.+float(i)), float(i)*7.); vec2 k = vec2(.55, 1.7); vec2 wq = q*k + .7*vec2(fbm2(q*k*.7), fbm2(q*k*.7+3.));
           float a0 = fbm2(wq), a1 = fbm2(wq + (uSunDisc.xz - d.xz)*.28); float w = smoothstep(.50,.74,a0)*smoothstep(.015,.10,d.y); float edge = clamp((a0 - a1)*3.4 + .42, 0., 1.);
           vec3 shade = mix(uSkyTop*.75 + uSkyLow*.32, uSkyLow*.8, .35), lite = uSunCol*(.36 + .5*pow(s, 5.)) + uSkyLow*.45; c = mix(c, mix(shade, lite, edge), w*(i == 0 ? .82 : .5)); }
+        if (uNight > .001) { // stars wheel round a pole; each second is years, so they are drawn as arcs
+          vec3 pole = normalize(vec3(.10,.62,-.78)), e1 = normalize(cross(pole, vec3(0.,1.,0.))), e2 = cross(e1, pole); float cp = acos(clamp(dot(d, pole), -1., 1.)), an = atan(dot(d, e2), dot(d, e1)) + uStars; float st = 0.;
+          for (int i = 0; i < 2; i++) { float rk = (cp + float(i)*.37)*(i == 0 ? 95. : 150.), ri = floor(rk), hh = hash2(vec2(ri, 7. + float(i)*31.)); float cells = floor(14. + cp*40.), ak = (an/6.28318 + hh)*cells, ai = floor(ak); float s1 = hash2(vec2(ri*1.7 + 3., mod(ai, cells) + float(i)*57.)); float on = step(.80, s1), lane = exp(-pow((fract(rk) - .5)*(4.6 - 2.*s1), 2.)*3.2), arc = smoothstep(0.,.75, fract(ak))*smoothstep(1.,.96, fract(ak)); st += on*lane*arc*(.25 + 1.1*fract(s1*37.)); }
+          c += vec3(.62,.74,1.)*st*.55*uNight*smoothstep(.0,.16,d.y); }
         float r = acos(clamp(dot(d, normalize(uMoon.xyz)),-1.,1.))/uMoon.w; if (r < 1.) { vec3 m = normalize(uMoon.xyz), x = normalize(cross(vec3(0,1,0),m)), y = cross(m,x); vec2 p = vec2(dot(d,x),dot(d,y))/uMoon.w; vec3 n = vec3(p, sqrt(max(0.,1.-dot(p,p)))); float g = fbm2(p*2.6+4.), g2 = fbm2(p*7.);
-          float l = clamp(dot(n, normalize(vec3(.65,.35,.55))),0.,1.); vec3 mc = mix(c, vec3(.92,.87,.80)*(.62+.6*g)*(.85+.3*g2)*(.1+l)*.95, mix(.45,.9,l)); c = mix(c, mc, smoothstep(1.,.985,r)); }
+          float l = clamp(dot(n, normalize(mix(vec3(.65,.35,.55), vec3(sin(uStars*1.6), .18, -cos(uStars*1.6)*.9 + .1), uNight))),0.,1.); vec3 mc = mix(c, vec3(.92,.87,.80)*(.62+.6*g)*(.85+.3*g2)*(.1+l)*.95, mix(.45,.9,l)); mc *= 1. + uNight*.25; c = mix(c, mc, smoothstep(1.,.985,r)); }
         c += vec3(1.,.9,.7)*uGrab.y*.12*exp(-pow(max(r-1.,0.)*9.,1.))*step(1.,r);
         float sr = acos(min(1.,dot(d,uSunDisc)))/.034; c = mix(c, uSunCol*3.4 + vec3(.6), smoothstep(1.,.9,sr)); c += uSunCol*uGrab.x*.5*exp(-max(sr-1.,0.)*3.)*step(1.,sr);
         outColor = vec4(c,1.); }` }));
-    sky.frustumCulled = false; sky.renderOrder = -10; this.sky = sky; this.scene.add(sky);
+    sky.frustumCulled = false; sky.renderOrder = 20; this.sky = sky; this.scene.add(sky);
     // shadow
     const SZ = 2048; this.shadow = new THREE.WebGLRenderTarget(SZ, SZ, { depthBuffer: true, depthTexture: new THREE.DepthTexture(SZ, SZ, THREE.UnsignedIntType) });
     this.shadow.depthTexture.compareFunction = THREE.LessEqualCompare; this.shadow.depthTexture.minFilter = this.shadow.depthTexture.magFilter = THREE.LinearFilter; U.uShadowMap.value = this.shadow.depthTexture;
@@ -50,7 +54,7 @@ export class View {
         float shaft = 0.; if (front) { float sx = P.x - uSun.x/max(.25,uSun.y)*(-dep); shaft = smoothstep(.45,.9, vnoise(vec2(sx*.55 + uTime*.07, uTime*.13)))*.9 + smoothstep(.5,.9,vnoise(vec2(sx*1.6 - uTime*.1, 3.)))*.4; shaft *= exp(-dep*.24); }
         vec3 T = exp(-L*vec3(.24,.085,.075)*.75); float midY = max(0., dep + max(0.,-rd.y)*min(L,8.)*.5); vec3 ins = turb*bright*(1.15*exp(-midY*.17) + .16)*(1. + shaft*.8);
         vec3 c = bed*T + ins*(1. - exp(-L*.13)) ; if (t2 > 9e3 && front) c = ins;
-        if (front) { float m = abs(P0.y - w0); float px = fwidth(P0.y)*1.2; c += (uSkyLow*.75 + uSunCol*.15)*(smoothstep(.055 + px, .0, m)*.75 + smoothstep(.6,.0,m)*.10); c += uSkyLow*.03; c += vec3(1.,.85,.6)*uGrabSea*(smoothstep(.12+px,0.,m)*.9 + smoothstep(1.4,0.,m)*.12); }
+        if (front) { float m = abs(P0.y - w0); float px = fwidth(P0.y)*1.2; c += (uSkyLow*.75 + uSunCol*.15)*(smoothstep(.055 + px, .0, m)*.75 + smoothstep(.6,.0,m)*.10); c += uSkyLow*.03; c += uNight*(vec3(.30,.42,.60)*smoothstep(.05 + px, 0., m)*.55 + vec3(.010,.030,.045)*exp(-dep*.25)); c += vec3(1.,.85,.6)*uGrabSea*(smoothstep(.12+px,0.,m)*.9 + smoothstep(1.4,0.,m)*.12); }
         else { vec3 V = -rd, r = reflect(rd, n); r.y = abs(r.y); float fr = .025 + .975*pow(1. - max(dot(n,V),0.), 5.); vec3 sk = skyColor(normalize(r));
           vec3 q = P + r*(hash2(gl_FragCoord.xy)*.5); float st = .5, hit = 0.; vec3 rc = sk; for (int i = 0; i < 14; i++) { q += r*st; st *= 1.28; vec4 s = uVP*vec4(q,1.); vec2 su = s.xy/s.w*.5+.5; if (su.x<0.||su.x>1.||su.y>1.) break; float sz = texture(tD, su).r, sd = length(at(su, sz) - ro), qd = length(q - ro); if (sz < 1. && sd < qd && qd - sd < st*2.2) { rc = texture(tC, su).rgb; vec2 eg = smoothstep(0., .08, su)*smoothstep(1., .92, su); hit = eg.x*eg.y*smoothstep(75., 30., te); break; } }
           c = mix(c, mix(sk, rc, hit), clamp(fr*1.05, 0., 1.)); vec3 H = normalize(uSun + V); c += uSunCol*pow(max(dot(n,H),0.), 420.)*2.2*(1.-hit);
@@ -68,18 +72,23 @@ export class View {
         if (uSunS.z > .001) { vec2 st = (uSunS.xy - vUv); float r0 = hash2(gl_FragCoord.xy), g = 0.; for (int i = 0; i < 18; i++) { vec2 u = vUv + st*(float(i) + r0)/18.*.92; float z = texture(tD, u).r; g += (z >= 1. ? 1. : 0.)*(1. - float(i)/22.); } g /= 11.; float dd = length(st*vec2(asp,1.)); c += uSunCol*g*uSunS.z*(.085*exp(-dd*2.4) + .014*exp(-dd*.8)); }
         if (uWave.w > .001) { vec2 q = (vUv - uWave.xy)*vec2(asp,1.); c += vec3(1.,.55,.22)*exp(-pow((length(q) - uWave.z)*16., 2.))*.35*uWave.w*smoothstep(-.06, .04, q.y); } vec2 q = vUv - .5; c *= 1. - dot(q,q)*.55; c = aces(c*1.12);
         c = pow(c, vec3(1./2.2)); float l = dot(c, vec3(.3,.6,.1)); c = mix(vec3(l), c, 1.16); c *= mix(vec3(.90,.98,1.10), vec3(1.05,1.0,.94), smoothstep(.12,.62,l)); c = mix(c, c*c*(3.-2.*c), .45); c += (vec3(.012,.006,.0) - vec3(.0,.004,.012))*(1.-l);
-        c += (hash2(gl_FragCoord.xy + fract(uTime)*91.) - .5)*.022; c = mix(c, vec3(1.,.96,.88), min(1., uFlash)); c *= uFade; outColor = vec4(c, 1.); }`, { tC: { value: null }, tB: { value: null }, tD: { value: null }, uInv: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector4(40, 0, 0, 0) }, uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uSunS: { value: new THREE.Vector3() }, uFade: { value: 1 }, uFlash: { value: 0 } }, true);
+        c += (hash2(gl_FragCoord.xy + fract(uTime)*91.) - .5)*.009; c = mix(c, vec3(1.,.96,.88), min(1., uFlash)); c *= uFade; outColor = vec4(c, 1.); }`, { tC: { value: null }, tB: { value: null }, tD: { value: null }, uInv: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() }, uFocus: { value: new THREE.Vector4(40, 0, 0, 0) }, uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, uSunS: { value: new THREE.Vector3() }, uFade: { value: 1 }, uFlash: { value: 0 } }, true);
     this.resize();
   }
 
   resize() {
     const w = Math.max(2, innerWidth), h = Math.max(2, innerHeight), pw = Math.round(w * this.dpr), ph = Math.round(h * this.dpr); this.w = w; this.h = h;
     this.renderer.setPixelRatio(1); this.renderer.setSize(pw, ph, false); this.camera.aspect = w / h; this.camera.updateProjectionMatrix();
+    this.final.uniforms.uRes.value.set(pw, ph); this.pw = pw; this.ph = ph; this.alloc();
+  }
+  // The world is drawn at `scale` of the canvas and enlarged at the very end, so detail can move in steps too small to see.
+  alloc() {
+    const pw = Math.max(2, Math.round(this.pw * this.scale)), ph = Math.max(2, Math.round(this.ph * this.scale));
     for (const t of [this.main, this.wet, ...(this.mips || []), ...(this.ups || [])]) t?.dispose(); this.main?.depthTexture?.dispose();
     const half = { type: THREE.HalfFloatType, depthBuffer: false };
     this.main = new THREE.WebGLRenderTarget(pw, ph, { type: THREE.HalfFloatType, samples: this.samples ?? 4, depthTexture: new THREE.DepthTexture(pw, ph, THREE.UnsignedIntType) });
     this.wet = new THREE.WebGLRenderTarget(pw, ph, half); this.mips = []; for (let i = 1; i <= 6; i++) this.mips.push(new THREE.WebGLRenderTarget(Math.max(2, pw >> i), Math.max(2, ph >> i), half));
-    this.ups = null; this.final.uniforms.uRes.value.set(pw, ph);
+    this.ups = null; U.uA2C.value = (this.samples ?? 4) > 0 ? 1 : 0;
   }
   blit(mat, target) { this.quad.material = mat; this.renderer.setRenderTarget(target); this.renderer.render(this.quadScene, this.camera); }
 
@@ -92,7 +101,7 @@ export class View {
     const o = new THREE.Vector3(0, 0, 0).applyMatrix4(s.matrixWorldInverse); const sx = o.x % tx, sy = o.y % ty; s.left += sx; s.right += sx; s.top += sy; s.bottom += sy; s.updateProjectionMatrix(); void l;
     U.uShadowMat.value.multiplyMatrices(s.projectionMatrix, s.matrixWorldInverse);
     const list = this.scene.children, vis = list.map((m) => m.visible), mats = list.map((m) => m.material); U.uShadowMap.value = null;
-    list.forEach((m) => { if (m.userData.depth) m.material = m.userData.depth; else m.visible = false; });
+    list.forEach((m) => { if (m.userData.depth) { m.material = m.userData.depth; if (m.userData.only) m.visible = true; } else m.visible = false; });
     r.setRenderTarget(this.shadow); r.clear(true, true, false); r.render(this.scene, s);
     list.forEach((m, i) => { m.visible = vis[i]; m.material = mats[i]; }); U.uShadowMap.value = this.shadow.depthTexture;
     this.sky.material.uniforms.uInv.value.copy(inv);

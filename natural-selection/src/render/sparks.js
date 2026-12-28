@@ -31,7 +31,7 @@ export class Sparks {
         vec3 dust = vK.w > 1.5 ? vec3(.30,.19,.12) : vec3(.075,.06,.055); vec3 c = dust*(uSunCol*nl*.75 + uSkyTop*.8 + uSkyLow*.35);
         vec3 f = uFire.xyz - vP; c += vec3(1.,.34,.08)*uFire.w*.16/(dot(f,f)*.35+8.)*smoothstep(.95,.25,d)*(vK.w > 1.5 ? .6 : 1.); c += vec3(3.,.55,.06)*smoothstep(.62,.35,d)*exp(-age*9.)*(vK.w > 1.5 ? 0. : 1.);
         outColor = vec4(haze(c, vP)*a, a)*.94; }` }));
-    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 9; scene.add(this.mesh);
+    this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.renderOrder = 30; scene.add(this.mesh);
   }
   // kind: 0 streak, 1 smoke, 2 dust, 3 fireball
   add(x, y, z, vx, vy, vz, size, life, kind) { const i = this.i = (this.i + 1) % N, j = i * 3, q = i * 4; this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.v[j] = vx; this.v[j + 1] = vy; this.v[j + 2] = vz; this.k[q] = size; this.k[q + 1] = 0; this.k[q + 2] = Math.random(); this.k[q + 3] = kind; this.life[i] = this.full[i] = life; this.kind[i] = kind; this.live = Math.max(this.live, life); }

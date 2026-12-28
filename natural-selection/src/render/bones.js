@@ -33,12 +33,12 @@ export function bones(scene, uniforms, MAX) {
       else { float u = mix(1.6, 8.6, float(id)/10.); vec4 c = at(u, t); float h = smoothstep(.12,.9,g1.w)*S*.8*(.45+.75*sin(3.14*(float(id)+.7)/11.5)); if (h < .03*S) { gl_Position = vec4(2.,2.,2.,1.); return; } vec3 up = normalize(vec3(-t.y,t.x,0.)); if (up.y<0.) up=-up; float w = (1.-v)*h*.5; p = c.xyz + up*(c.w*.8 + v*h) + t*cos(a)*w + Z*sin(a)*w*.3; n = normalize(t*cos(a)*.5 + Z*sin(a) + up*.3); }
       vP = p; vN = n; vK = aPart.x; vU = aUv; vRow = aRow; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
     fragmentShader: /* glsl */ `in vec3 vP, vN, vH; in vec2 vU; flat in float vK, vRow; uniform sampler2D uData;
-    void main(){ float d = texelFetch(uData, ivec2(49, int(vRow)), 0).z; vec2 q = vP.xy + vRow*3.7; float g = fbm2(q*5.), f = fbm2(q*17.), z = vP.z;
-      if (z < -.01 + .10*smoothstep(.52,.74,g) + .02*f) discard;                                                  // stone still covering part of it
+    void main(){ vec4 st = texelFetch(uData, ivec2(49, int(vRow)), 0); float d = st.z, kin = texelFetch(uData, ivec2(47, int(vRow)), 0).z; vec2 q = vP.xy + vRow*3.7; float g = fbm2(q*5.), f = fbm2(q*17.), z = vP.z;
+      if (z < -.01 + .10*smoothstep(.52,.74,g) + .02*f + (1. - st.x)*(.10 + .30*g)) discard;                                                  // stone still covering part of it
       vec3 n = normalize(vN); if (n.z < 0.) n = -n; n = normalize(n + vec3(f-.47, fbm2(q*17.+9.)-.47, 0.)*.9);
       float crack = smoothstep(.030,.0,abs(vnoise(q*6.+f*1.5)-.5)) ; vec3 c = mix(vec3(.34,.25,.17), vec3(.72,.62,.48), smoothstep(.25,.75,g*.6+f*.5)); c = mix(c, vec3(.33,.20,.12), smoothstep(.58,.75,f)*.6); c *= 1. - .55*crack;
       if (vK > 5.5 && vK < 6.5) { float eye = length((vH.xy - vec2(.36,.20))/vec2(.115,.25)), nos = length((vH.xy - vec2(.86,.06))/vec2(.045,.09)), fen = length((vH.xy - vec2(.62,.06))/vec2(.07,.12)); float hole = max(max(smoothstep(1.,.78,eye), smoothstep(1.,.7,nos)), smoothstep(1.,.7,fen)*.8); c = mix(c, vec3(.035,.02,.013), hole); c *= 1. - .5*smoothstep(1.35,1.,eye)*(1.-hole); float jaw = smoothstep(.03,.0,abs(vH.y + .30)); c *= 1. - .3*jaw; }
       vec3 L = normalize(vec3(uSun.x*1.1, .75, .42)); float nl = max(0., dot(n, L)), edge = smoothstep(.0,.10, z)*.6 + .4;
-      vec3 o = c*(uSunCol*nl*.85 + mix(uSkyLow, uSkyTop, .5)*.45 + uBounce*.4)*mix(.25,1.,smoothstep(.0,.6,n.z))*edge; o *= mix(1., .30, smoothstep(4., 13., d)); outColor = vec4(o, 1.); }` }));
+      c = mix(c, c*vec3(1.25,1.02,.72)+vec3(.05,.03,.0), kin); vec3 o = c*(vec3(1.10,.85,.62)*uNight*(.25 + nl)*(.7+.5*kin) + uSunCol*nl*.85 + mix(uSkyLow, uSkyTop, .5)*.45 + uBounce*.4)*mix(.25,1.,smoothstep(.0,.6,n.z))*edge; o *= mix(1., .30, smoothstep(4., 13., d)); outColor = vec4(o, 1.); }` }));
   mesh.frustumCulled = false; scene.add(mesh); return mesh;
 }

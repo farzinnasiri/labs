@@ -1,7 +1,0 @@
-// Where does a hunter's energy go? Follows every meat eater for the first 120 time units.
-import { World } from '../src/sim/world.js';
-for (let s = 1; s <= 4; s++) { const w = new World({ seed: s }), act = {}, causes = {}; let kills = 0, born = 0, start = w.all.filter((c) => c.p.carn > .38).length, chase = 0, close = 0, eFrac = 0, n = 0, sp = 0, prey = 0; const pop = [];
-  for (let i = 0; i < 1200; i++) { w.step(); for (const e of w.events) { if (e.type === 'death' && e.cause === 'hunted') kills++; if (e.c?.p.carn > .38) { if (e.type === 'death') { const k = e.cause + (e.c.grow < .99 ? ' young' : ''); causes[k] = (causes[k] || 0) + 1; } else born++; } } w.events.length = 0;
-    for (const c of w.all) if (c.p.carn > .38 && c.grow > .99) { const k = c.act + (c.eating ? '*' : ''); act[k] = (act[k] || 0) + 1; n++; eFrac += c.energy / c.p.store; if (c.act === 'hunt' && c.prey?.p) { chase++; sp += c.maxSpeed; prey += c.prey.maxSpeed; if (Math.hypot(c.prey.x - c.x, c.prey.z - c.z) < c.p.half + .9) close++; } }
-    if (i % 200 === 199) pop.push(w.all.filter((c) => c.p.carn > .38).length + '/' + w.all.length); }
-  console.log(`s${s} start ${start} born ${born} kills ${kills} pop ${pop.join(' ')} energy ${(eFrac / n).toFixed(2)} in-reach ${(close / chase).toFixed(2)} speed ${(sp / chase).toFixed(2)} vs prey ${(prey / chase).toFixed(2)}`, JSON.stringify(causes), Object.entries(act).sort((a, b) => b[1] - a[1]).map(([k, v]) => k + ' ' + (v / n * 100).toFixed(0)).join(', ')); }

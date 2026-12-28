@@ -1,16 +1,18 @@
 # You Are Natural Selection
 
-A valley of animals that inherit, vary, compete and die. You never touch their genes, only the world: drag the sea, the sun, the moon, the treetops or the ground, or pull a meteor out of the sky. Hold the rock to run time, and watch the bones pile up in its layers.
+You meet one animal and its family, then change the world they live in: drag the sun, the sea, the moon or the treetops. Hold still and night falls, and generations go by. In the end you see what became of that family.
 
 **[Try it](https://labs.farzin.space/natural-selection/)**
 
-![One of the animals](screenshots/opening.jpg)
+![A family, 27 generations on, above the bones of those before](screenshots/family.jpg)
 
-![Living animals above the bones of earlier ones](screenshots/bones.jpg)
+![One of the animals](screenshots/face.jpg)
 
-![A meteor](screenshots/impact.jpg)
+![The world invites you to change it](screenshots/world.jpg)
 
-Nothing in the code scores the animals or picks winners. Over 32 worlds per change, cold led to more fur, heat to bigger sails, and floods to more fins and gills. Taller forests did not lead to taller animals, and hunters rarely last. `pnpm test:evolution` runs the experiment, and earlier results are in [test](test). Credits are in [CREDITS.md](CREDITS.md).
+Nothing in the code scores the animals or picks winners, so the family can die out, and pulling hard makes that more likely. `pnpm test:survival` plays the story as six kinds of visitor.
+
+Over 32 worlds per change, cold led to more fur, heat to bigger sails, and floods to more fins and gills. Taller forests did not lead to taller animals, and hunters rarely last. `pnpm test:evolution` runs that experiment. Earlier results are in [test](test), and credits are in [CREDITS.md](CREDITS.md).
 
 **Stack:** Three.js, WebGL 2, GLSL, JavaScript, Vite.
 

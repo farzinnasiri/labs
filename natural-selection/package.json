@@ -7,7 +7,8 @@
     "dev": "vite --port 5214 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5214 --strictPort",
-    "test:evolution": "node test/evolution.mjs"
+    "test:evolution": "node test/evolution.mjs",
+    "test:survival": "node test/survival.mjs"
   },
   "dependencies": {
     "@fontsource/im-fell-dw-pica": "^6.0.0",

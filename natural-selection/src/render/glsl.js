@@ -3,14 +3,14 @@ import * as THREE from 'three';
 export const U = {
   uTime: { value: 0 }, uSea: { value: 0 }, uChop: { value: 0 }, uTemp: { value: 15 }, uAsh: { value: 0 }, uSnow: { value: 0 }, uDry: { value: 0 },
   uGlow: { value: new THREE.Vector3(0, 0.1, -1) }, uClear: { value: new THREE.Vector4(0, 0, 0, 0) }, uFire: { value: new THREE.Vector4(0, 0, 0, 0) }, uBlast: { value: new THREE.Vector4(0, 0, 0, 0) }, uSun: { value: new THREE.Vector3(0.5, 0.5, 0.4) }, uSunCol: { value: new THREE.Color() }, uSkyTop: { value: new THREE.Color() }, uSkyLow: { value: new THREE.Color() }, uBounce: { value: new THREE.Color() },
-  uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uHeight: { value: null }, uFood: { value: null }, uWind: { value: 1 }, uRush: { value: 0 },
+  uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uHeight: { value: null }, uFood: { value: null }, uWind: { value: 1 }, uRush: { value: 0 }, uNight: { value: 0 }, uStars: { value: 0 }, uPress: { value: null }, uA2C: { value: 1 },
 };
 
 export const COMMON = /* glsl */ `
 precision highp float; precision highp sampler2D; precision highp sampler2DShadow;
-uniform float uTime, uSea, uChop, uTemp, uAsh, uSnow, uDry, uWind, uRush;
+uniform float uTime, uSea, uChop, uTemp, uAsh, uSnow, uDry, uWind, uRush, uNight, uStars, uA2C;
 uniform vec3 uSun, uGlow, uSunCol, uSkyTop, uSkyLow, uBounce;
-uniform vec4 uFire, uBlast, uClear; uniform sampler2D uHeight, uFood;
+uniform vec4 uFire, uBlast, uClear; uniform sampler2D uHeight, uFood, uPress;
 float hash1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
 float hash2(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float hash3(vec3 p){ p = fract(p * vec3(443.897, 441.423, 437.195)); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z); }
@@ -22,6 +22,7 @@ float fbm2(vec2 p){ float a=.5,f=0.; for(int i=0;i<4;i++){ f+=a*vnoise(p); p=p*2
 // How much p stands between the lens and what is being looked at, 0..1.
 float blocks(vec3 p){ if (uClear.w < .01) return 0.; vec3 a = uClear.xyz - cameraPosition; float L = length(a); a /= L; float t = dot(p - cameraPosition, a); return (1. - smoothstep(L - .2, L + 1.6, t))*smoothstep(uClear.w*1.5, uClear.w*.95, length(p - cameraPosition - a*t)); }
 float wave(vec2 p){ float t = uTime; vec2 q = p + 3.*vec2(vnoise(p*.21 + t*.05), vnoise(p*.19 - t*.06 + 5.)); float set = .35 + 1.1*vnoise(p*.11 + t*.09); return ((sin(q.x*.62+t*1.1+sin(q.y*.4+t*.5))*.05 + sin(q.x*1.7-t*1.7+q.y*1.9)*.014 + sin(q.y*1.3+t*1.3+q.x*.9)*.018)*set + (vnoise(p*1.4+t*.6)-.5)*.045) * (1.+uChop*6.); }
+float press(vec2 p){ return texture(uPress, vec2((p.x+64.)/128., (p.y+20.)/20.)).r; } // where animals stand
 float ground(vec2 p){ return texture(uHeight, vec2((p.x+96.25)/192.5, (p.y+72.25)/72.5)).r; }
 `;
 
@@ -30,9 +31,9 @@ uniform sampler2DShadow uShadowMap; uniform mat4 uShadowMat;
 float shadowAt(vec3 p, vec3 n){
   vec4 q = uShadowMat * vec4(p + n*.06, 1.); vec3 c = q.xyz / q.w * .5 + .5;
   if (c.x < .0 || c.x > 1. || c.y < 0. || c.y > 1. || c.z > 1.) return 1.;
-  float r = hash2(gl_FragCoord.xy) * 6.283, s = 0.; vec2 e = 1.4 / vec2(textureSize(uShadowMap, 0));
-  for (int i = 0; i < 6; i++) { float a = r + float(i) * 2.4, d = sqrt((float(i) + .5) / 6.) * 1.5; s += texture(uShadowMap, vec3(c.xy + vec2(cos(a), sin(a)) * d * e, c.z - .0012)); }
-  return s / 6.;
+  float r = 0., s = 0.; vec2 e = 1.4 / vec2(textureSize(uShadowMap, 0));
+  for (int i = 0; i < 9; i++) { float a = r + float(i) * 2.4, d = sqrt((float(i) + .5) / 9.) * 1.7; s += texture(uShadowMap, vec3(c.xy + vec2(cos(a), sin(a)) * d * e, c.z - .0012)); }
+  return s / 9.;
 }
 float cloudShade(vec3 p){ vec2 q = p.xz*.035 + vec2(uTime*.02 + p.y*.02, 0.); return mix(1., .55 + .45*smoothstep(.36,.58,fbm2(q)), .8); }
 vec3 skyColor(vec3 d){
