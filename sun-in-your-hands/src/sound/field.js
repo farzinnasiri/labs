@@ -31,7 +31,6 @@ export function valley([x, y], time, aspect) {
     day: smooth(.202, .467, elevation),
     light: smooth(-.104, .169, elevation),
     dusk,
-    night: 1 - smooth(-.191, .019, elevation),
     flockPan: Math.min(.95, Math.max(-.95, 2 * flockX / width)),
     visible: Math.abs(2 * flockX / width) <= 1 && dusk > .31,
     separation: Math.hypot(dx, dy)

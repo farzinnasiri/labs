@@ -56,7 +56,6 @@ export class SoundField {
     this.due = {}
     this.quiet = 0
     this.flow = this.pan = this.film = this.drops = 0
-    this.ripple = this.ripplePan = 0
     this.touch = -1
     this.side = this.lastPush = 0
     if (this.nextCall !== null && this.engine.whale.progress > this.nextCall) this.nextCall = null
@@ -81,7 +80,7 @@ export class SoundField {
     const { ice } = water
     this.night = night
     this.zoom = zoom
-    this.flow = smooth(0.013, 0.93, water.energy) ** 0.68
+    this.flow = smooth(0.06, 0.93, water.energy) ** 1.4
     this.boundary(water, dt)
     if (ice.amount > 0 || this.lastIce) this.freeze(ice)
     if (ice.sinceBreak < 5.52 && this.engine.floes.visible) this.plates(water, dt)
@@ -108,14 +107,6 @@ export class SoundField {
   boundary(water, dt) {
     const n = water.ice.n
     const { data, h, v, panes } = water
-    // Listen for the little wind waves at the two front panes. Removing
-    // the bulk displacement keeps a steady tilt from making them louder.
-    const left = n * (n - 1) + Math.floor(n * 0.18)
-    const right = n - 1 + n * Math.floor(n * 0.64)
-    const a = smooth(0.0013, 0.0038, data[4 * left] - h[left] - LEVEL)
-    const b = smooth(0.0013, 0.0038, data[4 * right] - h[right] - LEVEL)
-    this.ripple = Math.max(a, b)
-    this.ripplePan = a * this.atCell(left, n) + b * this.atCell(right, n)
     let rise = 0,
       moment = 0,
       weight = 0
@@ -172,21 +163,21 @@ export class SoundField {
       // seconds. Require a release, a new side or a distinct second surge.
       const pan = pressure > 0.34 ? this.atCell(water.lidCell, n) : sprayPan
       if (this.time - this.touch > 0.12 || Math.abs(this.side - pan) > 0.52 || force > this.lastPush + 0.44) {
-        this.hit('lid', force, pan, 0.235)
+        this.hit('lid', force, pan, 0.48)
       }
       this.touch = this.time
       this.side = pan
       this.lastPush = force
       this.due.wall = this.time + 0.092
-    } else if (rise > 0.6 && water.energy > 0.151) {
-      this.hit('wall', 0.13 + rise * 0.35, wallPan, this.rand(0.219, 0.357))
+    } else if (rise > 0.9 && water.energy > 0.2) {
+      this.hit('wall', 0.13 + rise * 0.35, wallPan, this.rand(0.6, 0.95))
     }
-    if (trail > 0.015) this.hit('drain', 0.21 + this.film * 0.75, trailPan, this.rand(0.38, 0.78))
+    if (trail > 0.015) this.hit('drain', 0.21 + this.film * 0.75, trailPan, this.rand(1.1, 1.9))
     // The high-water mark persists above the retreating film, leaving a few
     // individual beads after the broad wash has already become quiet.
     const beads = smooth(0.035, 0.24, mark) * (1 - this.coverage)
     if (this.film + beads > 0.02) {
-      this.drops += (2.92 * this.film + 1.77 * beads) * dt
+      this.drops += (0.9 * this.film + 0.24 * beads) * dt
       if (this.drops > 1) {
         this.drops -= this.rand(0.74, 1.29)
         this.hit(

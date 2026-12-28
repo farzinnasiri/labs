@@ -10,7 +10,7 @@ Pick up the Sun and move it. The mountains, the lake, the village and the clouds
 
 ![Dusk, with the village lights on](screenshots/dusk.jpg)
 
-The valley has sound: wind in the pines, water on the shore, swifts by day and crickets at dusk. **M** mutes it.
+It has a few sounds: a breeze as you move the Sun, a splash when it meets the lake, and birds passing by. **M** mutes it.
 
 Everything in the picture was made by code. There are no photos or 3D models.
 

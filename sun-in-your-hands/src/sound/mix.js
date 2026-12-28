@@ -45,9 +45,6 @@ export class ValleyMix {
       delay.connect(lowpass(context, cutoff, gain(context, level, pan(context, side, this.master))))
       this.open.connect(delay)
     }
-    this.air = gain(context, 0, this.master)
-    this.lake = gain(context, 0, lowpass(context, 4100, this.master))
-    this.night = gain(context, 0, this.master)
     this.flock = pan(context, 0, this.open)
     this.birds = gain(context, 0, this.flock)
     this.hand = pan(context, 0, this.open)
@@ -94,7 +91,7 @@ export class ValleyMix {
     if (at - this.lastPress < .16) return
     const [x, y] = drag.position
     this.lastPress = at
-    const strength = drag.active !== null || drag.warmth > .1 ? .41 : .21
+    const strength = drag.active !== null || drag.warmth > .1 ? .16 : .09
     this.play(this.choose('lift', 3), at, this.range(.66, .91) * (1.07 - .24 * y),
       strength, (x - .5) * 1.53)
   }
@@ -105,7 +102,7 @@ export class ValleyMix {
     const side = (ring[0] - .5) * 1.68
     const energy = Math.min(1, .52 * ring[3] + .55 * speed)
     if (entry) {
-      this.play(this.choose('dip', 3), at, this.range(.77, .97), .31 + .19 * energy, side)
+      this.play(this.choose('dip', 3), at, this.range(.77, .97), .2 + .12 * energy, side)
     } else {
       this.play(this.choose('drop', 4), at, this.range(.72, 1.06), .075 + .115 * energy, side)
     }
@@ -146,8 +143,8 @@ export class ValleyMix {
       this.moving = true
       const energy = Math.sqrt(speed / (.34 + speed))
       this.hand.pan.setTargetAtTime((x - .5) * 1.53, at, .023)
-      this.breeze.frequency.setTargetAtTime(810 + 2200 * light + 1400 * day + 1200 * energy, at, .041)
-      this.wind.gain.setTargetAtTime(energy * (.118 + .285 * light + .068 * day) *
+      this.breeze.frequency.setTargetAtTime(420 + 700 * light + 400 * day + 500 * energy, at, .041)
+      this.wind.gain.setTargetAtTime(energy * (.05 + .1 * light + .02 * day) *
         (.76 + .24 * drag.pressure), at, .022)
     } else this.still(at)
 
@@ -183,7 +180,7 @@ export class ValleyMix {
     const amp = gain(this.context, 0, pan(this.context, side, to))
     source.connect(amp)
     const end = start + length
-    const attack = first ? (name === 'wind' ? .009 : .36) : cross
+    const attack = first ? .009 : cross
     for (let i = 0; i <= 4; i++) {
       amp.gain.linearRampToValueAtTime(volume * Math.sin(i * Math.PI / 8), start + attack * i / 4)
     }
@@ -195,25 +192,11 @@ export class ValleyMix {
     this.next[slot] = end - cross
   }
 
-  // Only the continuous atmosphere needs a scheduler. Reduced-motion mode
-  // can keep its canvas completely still while these textures crossfade.
+  // The wind follows the hand and is silent when the Sun is still.
   schedule(at) {
     if (at - this.lastFrame > .09) this.still(at)
-    if (!this.buffer) return
-    const { day, light, night } = this.scene
-    const r = (low, high) => this.range(low, high)
-    const due = slot => (this.next[slot] ?? at) <= at + .24
-    this.air.gain.setTargetAtTime(.106 + .105 * day + .076 * light, at, .45)
-    this.lake.gain.setTargetAtTime(.33 + .091 * night + .028 * light, at, .39)
-    this.night.gain.setTargetAtTime(.157 * night, at, .34)
-    if (due('left')) this.bed('left', 'lake', at, this.lake, r(-.84, -.36), r(.63, .82), r(.67, .92), r(6, 12), 1.45)
-    if (due('right')) this.bed('right', 'lake', at, this.lake, r(.32, .85), r(.62, .82), r(.61, .87), r(6, 10), 1.6)
-    if (due('pines')) this.bed('pines', 'air', at, this.air, r(-.77, -.18), r(.62, .76), r(.69, 1.03), r(6, 10), 2)
-    if (due('ridge')) this.bed('ridge', 'air', at, this.air, r(.19, .84), r(.51, .67), r(.62, .94), r(5, 9), 1.8)
-    if (due('wind')) this.bed('wind', 'wind', at, this.wind, 0, 1, r(.77, 1.04), r(4, 8), 1)
-    if (night > .015) {
-      if (due('field')) this.bed('field', 'field', at, this.night, r(-.82, -.37), .72, r(.69, .85), r(4, 7), 1.18)
-      if (due('bank')) this.bed('bank', 'bank', at, this.night, r(.32, .76), .62, r(.76, .92), r(4, 6), 1.12)
+    if (this.buffer && (this.next.wind ?? at) <= at + .24) {
+      this.bed('wind', 'wind', at, this.wind, 0, 1, this.range(.77, 1.04), this.range(4, 8), 1)
     }
   }
 

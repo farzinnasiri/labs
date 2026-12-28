@@ -72,7 +72,7 @@ export class OceanMix {
     }
 
     this.layers = {}
-    for (const name of ['swell', 'lap', 'depth']) {
+    for (const name of ['swell']) {
       const send = gain(context, 0)
       const tone = lowpass(context, 2800)
       const position = context.createStereoPanner()
@@ -147,7 +147,7 @@ export class OceanMix {
   bed(name, t, level, pan, cutoff, minRate, maxRate) {
     const layer = this.layers[name]
     const { rand } = this
-    layer.send.gain.setTargetAtTime(level, t, name === 'swell' ? 0.053 : 0.32)
+    layer.send.gain.setTargetAtTime(level, t, 0.053)
     layer.position.pan.setTargetAtTime(pan, t, 0.069)
     layer.tone.frequency.setTargetAtTime(cutoff, t, 0.109)
     if (layer.next > t + 0.19) return
@@ -163,37 +163,12 @@ export class OceanMix {
   update(field, t) {
     if (t < this.nextUpdate) return
     this.nextUpdate = t + 0.029
-    const { flow, pan, coverage, night, zoom, time, ripple, ripplePan } = field
-    const open = 1 - coverage
-    const close = 1 + 0.21 * (zoom - 1)
-    const wave = flow * (0.28 + 0.72 * open)
-    this.bed(
-      'swell',
-      t,
-      ((0.003 + ripple * 0.006) * open + 0.54 * wave) * close,
-      pan,
-      750 + 10400 * wave,
-      0.82,
-      1.12,
-    )
-    this.bed(
-      'lap',
-      t,
-      (0.0016 + (0.027 - 0.012 * night) * ripple + 0.038 * flow) * open * close,
-      ripplePan * 0.63 + pan * 0.33,
-      3300 + 960 * ripple - 1480 * night,
-      0.67,
-      0.96,
-    )
-    this.bed(
-      'depth',
-      t,
-      (0.0077 + 0.013 * night + 0.066 * flow) * close,
-      -0.18 * Math.sin(time * 0.213),
-      830 - 240 * night,
-      0.86,
-      1.21,
-    )
+    const { flow, pan, coverage, night, zoom } = field
+    // The wash belongs to moving water. Still water is silent.
+    const wave = flow * (0.28 + 0.72 * (1 - coverage))
+    if (wave > 0.004) {
+      this.bed('swell', t, 0.2 * wave * (1 + 0.21 * (zoom - 1)), pan, 480 + 2700 * wave, 0.82, 1.12)
+    } else this.layers.swell.send.gain.setTargetAtTime(0, t, 0.053)
     this.room.gain.setTargetAtTime(0.075 + night * 0.051, t, 0.28)
   }
 
@@ -238,7 +213,7 @@ export class OceanMix {
         water.setTargetAtTime(0.61, t, 0.005)
         water.setTargetAtTime(1, t + 0.051, 0.064)
         const hit = { from: 0.004, attack: 0.0015 }
-        play(choose(firm ? table : soft), 0.83, weight * rand(0.96, 1.04), 0, 2000 + 7600 * strength, 0, hit)
+        play(choose(firm ? table : soft), 0.64, weight * rand(0.96, 1.04), 0, 2000 + 7600 * strength, 0, hit)
         // The water damps the glass. Keep the attack and lose the pitched tail.
         play(choose(glassEdge), 0.158 + 0.077 * strength, rand(0.68, 0.76), 0, 2600 + 4100 * strength, 0, {
           ...hit,
@@ -253,22 +228,22 @@ export class OceanMix {
         break
       case 'bubbles':
         play(choose(glass), 0.122, rand(0.71, 0.83), 0, 1750)
-        play(choose(['plume', 'rise']), 0.245, rand(0.91, 1.2), 0.016, 1600 + strength * 3800)
+        play(choose(['plume', 'rise']), 0.14, rand(0.91, 1.2), 0.016, 1600 + strength * 3800)
         break
       case 'sand':
-        play('grains', 0.188, rand(0.57, 0.79), 0.082, 6300, 0, { attack: 0.12, release: 0.36 })
+        play('grains', 0.08, rand(0.57, 0.79), 0.082, 6300, 0, { attack: 0.12, release: 0.36 })
         break
       case 'wall':
-        play(choose(wash), 0.246, rand(0.83, 1.42), 0, 5100 + strength * 3110)
+        play(choose(wash), 0.13, rand(0.83, 1.42), 0, 2500 + strength * 1700)
         pane()
         break
       case 'lid':
-        play('lid', 0.176, rand(0.53, 0.77), 0, 2400)
-        play('splash', 0.33, rand(0.83, 1.25), 0.009, 9200)
+        play('lid', 0.12, rand(0.53, 0.77), 0, 2400)
+        play('splash', 0.16, rand(0.83, 1.25), 0.009, 4600)
         pane()
         break
       case 'drain':
-        play(choose(['drain', 'drip']), 0.091, rand(0.68, 1.23), 0, 7300)
+        play(choose(['drain', 'drip']), 0.05, rand(0.68, 1.23), 0, 7300)
         break
       case 'drop':
         play(choose(drops), 0.118, rand(0.83, 1.42), 0, 9800)
@@ -296,7 +271,7 @@ export class OceanMix {
         })
         break
       case 'crack':
-        play(choose(['chip', 'split', 'snap']), 0.61, rand(0.76, 1.04) / strength, 0, 11300)
+        play(choose(['chip', 'split', 'snap']), 0.45, rand(0.76, 1.04) / strength, 0, 11300)
         play(choose(glass), 0.138, rand(1.06, 1.45), 0, 5700)
         play(choose(rime), 0.168, rand(0.76, 1.09), 0.036, 8700, -pan * 0.71, {
           from: rand(0, 0.42),
@@ -305,12 +280,12 @@ export class OceanMix {
         })
         break
       case 'break':
-        play('break', 0.71, rand(0.91, 1.08), 0, 11900)
-        play('rupture', 0.46, rand(0.83, 1.2), 0.012, 12900, -pan * 1.34)
+        play('break', 0.5, rand(0.91, 1.08), 0, 11900)
+        play('rupture', 0.27, rand(0.83, 1.2), 0.012, 12900, -pan * 1.34)
         play('clack', 0.23, rand(0.84, 1.22), 0.103, 10500, -pan * 0.76)
         break
       case 'plates':
-        play(choose(chips), 0.403, rand(0.64, 1.19), 0, 10800)
+        play(choose(chips), 0.25, rand(0.64, 1.19), 0, 10800)
         break
       case 'thaw':
         play(choose(['drip', 'drain']), 0.124, rand(0.67, 0.97), 0, 8600)
@@ -323,7 +298,7 @@ export class OceanMix {
           })
         break
       case 'whale':
-        play(choose(['call', 'reply']), 0.091, rand(0.84, 1.04), 0, 1690)
+        play(choose(['call', 'reply']), 0.05, rand(0.84, 1.04), 0, 1690)
         break
     }
   }
