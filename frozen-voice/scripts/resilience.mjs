@@ -124,6 +124,10 @@ export async function responsive({page,shot,url}){
     const issues=await page.evaluate(()=>{
       const buttons=[...document.querySelectorAll('header button,footer button')].map(btn=>[btn.id,btn.getBoundingClientRect()])
       const errors=[]
+      const title=document.querySelector('.brand h1')
+      const mark=title.getBoundingClientRect()
+      if(mark.height>1.5*parseFloat(getComputedStyle(title).lineHeight)) errors.push('wrapped wordmark')
+      if(mark.right+8>document.querySelector('#open').getBoundingClientRect().left) errors.push('crowded wordmark')
       for(let i=0;i<buttons.length;i++){
         const [id,r]=buttons[i]
         if(r.left<0 || r.right>innerWidth || r.top<0 || r.bottom>innerHeight) errors.push('clipped '+id)

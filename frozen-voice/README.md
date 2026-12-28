@@ -4,7 +4,11 @@ Say a name, whisper something or laugh. Your voice grows into a snowflake, and i
 
 **[Try it](https://labs.farzin.space/frozen-voice/)**
 
-![A voice, up close](screenshots/macro.jpg)
+!["I love you" as a snowflake](screenshots/i-love-you.jpg)
+
+![Growing while someone speaks](screenshots/listening.jpg)
+
+![A crystal opened from a shared link](screenshots/shared-crystal.jpg)
 
 Your voice stays on your device. A shared link holds the shape and nothing you said.
 

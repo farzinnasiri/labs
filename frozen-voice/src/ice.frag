@@ -11,9 +11,8 @@ uniform float time;
 uniform vec2 cadence;
 uniform float growth;
 uniform float perspective;
-in vec3 local;
-in vec3 eye;
-in vec3 world;
+in vec3 localOverW;
+in vec4 worldOverW;
 flat in vec4 dimensions;
 flat in vec4 cuts;
 flat in vec4 detail;
@@ -35,11 +34,11 @@ vec3 studio(vec3 r) {
   vec3 c = vec3(.009,.025,.048)+vec3(.11,.18,.24)*rim;
   c+=vec3(.63,.78,.85)*smoothstep(.19,.81,stripe);
   c+=vec3(.96,1.14,1.24)*exp(-sq((stripe-.59)*6.));
-  c+=vec3(2.46,2.38,1.92)*exp(-sq((stripe-.29)*28.))*(.36+.64*smoothstep(-.4,.4,across));
+  c+=vec3(2.24,2.16,1.79)*exp(-sq((stripe-.29)*23.))*(.36+.64*smoothstep(-.4,.4,across));
   c+=vec3(.115,.36,.48)*smoothstep(.41,.89,-across);
   c+=vec3(.82,1.56,1.99)*exp(-sq((across+.63)*15.));
   c+=vec3(.52,.61,.92)*exp(-sq((stripe+.67)*9.));
-  c+=vec3(3.4,2.91,2.3)*exp(-sq((across-.64)*25.))*smoothstep(-.2,.3,-stripe);
+  c+=vec3(3.06,2.66,2.12)*exp(-sq((across-.64)*21.))*smoothstep(-.2,.3,-stripe);
   return c;
 }
 
@@ -66,6 +65,10 @@ vec3 inclusions(vec3 c,vec2 p,float width,float footprint) {
 }
 
 void main(){
+  // Restore perspective-correct interpolation after the vertex divide.
+  vec3 world=worldOverW.xyz/worldOverW.w;
+  vec3 local=localOverW/worldOverW.w;
+  vec3 eye=orientation*world;
   #include <cuts>
   vec2 uv=world.xy*.46+.5;
   float footprint=max(length(dFdx(world.xy)),length(dFdy(world.xy)));
@@ -119,8 +122,12 @@ void main(){
   vec2 bend=slope(exitUV,.00132,vec2(.44,3.38));
   vec3 lower=normalize(vec3(-bend+crystal.xy*.035,1.));
   vec3 bounce=orientation*reflect(ray,lower);
-  vec3 through=orientation*refract(ray,lower,ior);
-  float tir=1.-smoothstep(.02,.24,dot(through,through));
+  // At the critical angle refract() jumps from a unit vector to zero.
+  // Fade into internal reflection over a narrow range of exit angles.
+  float cosine=dot(ray,lower);
+  float k=1.-ior*ior*(1.-cosine*cosine);
+  vec3 through=orientation*(ior*ray-(ior*cosine+sqrt(max(k,0.)))*lower);
+  float tir=1.-smoothstep(-.064,.115,k);
   vec2 origin=screenCenter+eye.xy*screenScale/(1.-eye.z*perspective);
   vec2 deviation=through.xy/max(.35,-through.z)+view.xy/view.z;
   vec2 hit=origin+screenScale*(deviation*.84+(orientation*ray).xy*distanceInIce);
@@ -179,8 +186,8 @@ void main(){
   ice*=(.915+.071*directional+.06*glow)*(1.-fill*(.107+.119*front));
   // A tilted ribbon rolls across high faces. Its normal follows the crystal.
   float band=dot(r,vec3(-.72,.69,.0))+.084*eye.x-.06*eye.y;
-  float streak=exp(-sq((band-.475-.083*sin(time*.27))*31.));
-  ice+=vec3(1.22,1.17,1.03)*streak*(.09+.54*rim);
+  float streak=exp(-sq((band-.475-.083*sin(time*.27))*25.));
+  ice+=vec3(1.22,1.17,1.03)*streak*(.085+.48*rim);
   ice*=mix(vec3(1.24,1.025,.929),vec3(.91,.995,1.075),smoothstep(-.73,.69,eye.x));
   float pin=pow(max(0.,dot(r,normalize(vec3(-.44,.5,.75)))),338.);
   ice+=vec3(.96,.96,1.)*pin*(.51+1.31*rim+.26*(1.-front));

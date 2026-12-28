@@ -8,7 +8,7 @@ export async function profile({page,wait,click}) {
     gl.drawArrays=(type,start,count)=>{if(count!==18000)draw(type,start,count)}
   })
   await page.evaluate(()=>{
-    const events=window.rimeEvents=[]
+    const events=window.voiceEvents=[]
     const {scene,state}=window.lab
     let time=0,last=0,mode='',breath=false
     const trace=(event,length=0,t=performance.now())=>{
@@ -73,7 +73,7 @@ export async function profile({page,wait,click}) {
     await wait('idle')
     await page.waitForTimeout(360)
     console.log('Recording',i+1,'ms / event / duration / growth / prisms')
-    console.table(await page.evaluate(()=>window.rimeEvents.splice(0)))
+    console.table(await page.evaluate(()=>window.voiceEvents.splice(0)))
   }
 }
 
