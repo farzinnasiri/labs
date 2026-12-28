@@ -48,6 +48,9 @@ export async function resilience({page,wait,shot,report,click,url}) {
   })
   await click('record')
   await wait('asking')
+  // An active sound can still be draining when the UI enters 'asking'.
+  // Cancel while permission is actually pending to exercise late delivery.
+  await page.waitForFunction(()=>typeof window.permitLater==='function')
   await page.keyboard.press('Escape')
   await wait('idle')
   await page.evaluate(()=>window.permitLater())

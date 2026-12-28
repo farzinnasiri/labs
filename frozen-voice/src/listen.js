@@ -54,34 +54,39 @@ export async function openClip(file) {
   }
 }
 
-export function previewPlayer() {
-  const context=new AudioContext()
+export function previewPlayer({context,output,onStop}) {
   const ready=context.resume()
-  let source,start
+  let source,gain,start,closed=false
   return {
     get elapsed(){return start===undefined?null:context.currentTime-start},
     async play(clip) {
       await ready
-      if(context.state==='closed') return
+      if(closed || context.state==='closed') return
       source=context.createBufferSource()
-      const gain=context.createGain()
+      gain=context.createGain()
       start=context.currentTime
       gain.gain.setValueAtTime(0,start)
       gain.gain.linearRampToValueAtTime(clip.gain,start+.008)
       gain.gain.setValueAtTime(clip.gain,start+clip.seconds-.016)
       gain.gain.linearRampToValueAtTime(0,start+clip.seconds)
       source.buffer=clip.audio
-      source.connect(gain).connect(context.destination)
+      source.connect(gain).connect(output)
       source.start(start,clip.offset,clip.seconds)
     },
     close(){
-      source?.stop()
-      if(context.state!=='closed') context.close()
+      closed=true
+      if(!source) return
+      const t=context.currentTime
+      gain.gain.cancelScheduledValues(t)
+      gain.gain.setValueAtTime(gain.gain.value,t)
+      gain.gain.linearRampToValueAtTime(0,t+.009)
+      source.stop(t+.01)
+      onStop()
     },
   }
 }
 
-export function microphone({onOpen,onSound,onFinish,onError}) {
+export function microphone({drainMs=0,onOpen,onSound,onFinish,onError}) {
   let stream,context,source,worklet,analysis,finishing=false,closed=false,timeout,watchdog
   const growth=new Growth()
   function release(){
@@ -112,11 +117,14 @@ export function microphone({onOpen,onSound,onFinish,onError}) {
     if(!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
       throw Error('The microphone needs a secure browser. Try a sample or open audio.')
     }
-    // Where supported, run the analysis graph against a silent sink. Only
-    // the bundled clips need a connection to a physical output device.
+    // Where supported, run the analysis graph against a silent sink. It
+    // stays separate from the effects and example playback graph.
     try {context=new AudioContext({sinkId:{type:'none'}})}
     catch {context=new AudioContext()}
     const resumed=context.resume()
+    // Let the output envelope and device buffer empty before capture.
+    if(drainMs) await new Promise(resolve=>setTimeout(resolve,drainMs))
+    if(closed) return
     stream=await navigator.mediaDevices.getUserMedia({video:false,audio:{
       channelCount:1,noiseSuppression:true,echoCancellation:true,autoGainControl:false,
     }})

@@ -1,4 +1,5 @@
 import './style.css'
+import {createFrost} from './frost.js'
 import {createStage} from './stage.js'
 import {study} from './crystal.js'
 import {decodeRecipe,encodeRecipe} from './recipe.js'
@@ -6,6 +7,7 @@ import {example, samples, microphone, openClip, previewPlayer} from './listen.js
 
 const $=id=>document.getElementById(id)
 const record=$('record'), play=$('play'),info=$('info')
+const frost=createFrost($('speaker'),$('world'))
 const meter=$('levels')
 const levels=new Float32Array(31)
 let meterTime=0
@@ -34,6 +36,7 @@ function notify(text,ms=3800){
 
 function enter(next){
   mode=next
+  frost.mode(next,next==='playing' && session?.audible)
   document.body.dataset.mode=mode
   stage?.wake()
   const idle=mode==='idle'
@@ -161,10 +164,10 @@ function onFrame(dt){
 async function startClip(getItem,sound=false) {
   if(mode!=='idle') return
   notify('')
-  const job=session={phase:'load',elapsed:0}
+  const job=session={phase:'load',elapsed:0,audible:sound}
   enter('playing')
   try {
-    if(sound) job.player=previewPlayer()
+    if(sound) job.player=previewPlayer(frost.player())
     const item=await getItem()
     if(job!==session) return
     stage.reset()
@@ -184,8 +187,10 @@ function playSample(index){
 
 function startRecording() {
   notify('')
+  frost.prepare()
   enter('asking')
   recorder=microphone({
+    drainMs:frost.drainMs,
     onOpen(){
       levels.fill(0)
       drawMeter(0)
@@ -332,7 +337,7 @@ async function start() {
   const sample=location.hash?null:example(0).catch(()=>null)
   try {
     stage=await createStage($('world'),{
-      onFrame,onHidden:hidden,canInspect:()=>mode==='idle',onInspect:inspect,
+      onFrame,onMotion:(state,recipe,dt)=>frost.frame(state,recipe,dt,session?.phase),onHidden:hidden,canInspect:()=>mode==='idle',onInspect:inspect,
       onGift:visible=>document.body.toggleAttribute('data-gift',visible),
       onLost(){
         hidden()

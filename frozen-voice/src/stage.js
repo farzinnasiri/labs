@@ -8,7 +8,7 @@ const narrow=matchMedia('(max-width: 700px)')
 const compact=matchMedia('(max-height: 545px) and (orientation: landscape)')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 
-export async function createStage(canvas,{onFrame,onHidden,onLost,onRestore,onInspect,onGift,canInspect}) {
+export async function createStage(canvas,{onFrame,onMotion,onHidden,onLost,onRestore,onInspect,onGift,canInspect}) {
   let scene=await makeRenderer(canvas)
   const state={x:-.194,y:-.218,z:-.18,time:0,panX:0,panY:0,progress:1.26,
     zoom:1,pulse:0,accent:0,seal:0,radius:.4,centerX:0,centerY:.035}
@@ -291,6 +291,7 @@ export async function createStage(canvas,{onFrame,onHidden,onLost,onRestore,onIn
       if(gift) state.seal=clamp((opening-.51)/.281,0,1)
       if(opening===1) endOpening()
     }
+    onMotion(state,recipe,dt)
     scene.draw(state)
     // A settled, reduced-motion view has no animated background, camera
     // or sparkles. Draw again only after input, resize, or a mode change.
