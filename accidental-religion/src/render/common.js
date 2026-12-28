@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { iconField, noise3 } from './god.js';
 
 // One uniform block shared by reference between all materials.
 export const U = {
@@ -18,23 +19,34 @@ export const U = {
   uShadowTexel: { value: 0.05 },
   uLight: { value: null },
   uWear: { value: null },
+  uGodAsp: { value: 2.0 }, uGodRot: { value: new THREE.Vector2(1, 0) },
+  uIcon: { value: iconField() }, uN3: { value: noise3() },
+  uGod: { value: new THREE.Vector4(0, 0, 1.9, 0) }, // where it points, metres per pixel of the god, how much light it takes
+  uGodMix: { value: new THREE.Vector3(1, 0, 0) }, uGodLit: { value: new THREE.Vector3() }, uGust: { value: new THREE.Vector4() },
+  uOver: { value: 1 }, uTrail: { value: new THREE.Vector4() }, uTrailT: { value: new THREE.Vector2() }, uAim: { value: new THREE.Vector4(0, 0, 7, 0) }, uAimCol: { value: new THREE.Vector3(1, 1, 1) }, // the circle that will be hit: x, z, radius, strength
   uFriend: { value: new THREE.Vector3() }, // x, z, how closely you are watching
 };
 
 export const LIGHTING = /* glsl */ `
-uniform vec3 uFriend;
+uniform vec3 uFriend, uGodMix, uGodLit, uAimCol; uniform vec4 uGod, uAim; uniform float uGodAsp; uniform vec2 uGodRot; uniform sampler2D uIcon; uniform highp sampler3D uN3;
 uniform float uTime, uNight, uFlash, uShadowTexel;
 uniform vec3 uCam, uSunDir, uSunCol, uSkyTop, uSkyHor, uGlow, uAmbUp, uAmbDn;
 uniform highp sampler2DShadow uShadowMap;
 uniform mat4 uShadowMat;
 uniform sampler2D uLight;
 
+float gAim = 1.;
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += a*vn(p); p = mat2(1.6,1.2,-1.2,1.6)*p + 7.; a *= .5; } return s; }
 
-float cloudShade(vec2 p){ return mix(1., smoothstep(.62, .40, vn(p*.011 + uTime*vec2(.022,.009)) * .7 + vn(p*.031 + uTime*.03)*.3), .62); }
+// Cover of the cloud layer above a point; the same field is ray-marched in the sky.
+float cover(vec2 p){ p += uTime * vec2(1.9, .5); return textureLod(uN3, vec3(p.x * .0021, .31, p.y * .0021), 0.).r * .72 + textureLod(uN3, vec3(p.x * .0067, .77, p.y * .0067), 0.).r * .28; }
+float cloudShade(vec2 p){ return mix(1., smoothstep(.56, .43, cover(p - uSunDir.xz * 150.)), .45 * (1. - uNight)); }
+// Distance, in god-pixels, to the outline of what hangs overhead.
+float godSd(vec2 p){ vec2 q = p - uGod.xy; q = vec2(q.x * uGodRot.x - q.y * uGodRot.y, q.x * uGodRot.y + q.y * uGodRot.x); vec2 l = q / vec2(uGod.z, uGod.z * uGodAsp), u = (l + 28.) / 64.; if (u.x < 0. || u.y < 0. || u.x > 1. || u.y > 1.) return 6.; return (.5 - dot(textureLod(uIcon, u, 0.).rgb, uGodMix)) * 12.; }
+float godMask(vec2 p){ return 1. - smoothstep(-1.1, 1.1, godSd(p)); }
 
 float sunShadow(vec3 wp, vec3 N){
   vec3 q = wp + N * uShadowTexel * 1.6;
@@ -63,6 +75,10 @@ vec3 localLight(vec3 wp, vec3 N, float trans){
   L /= 1. + dot(L, lw) * .30; return L * mix(.35 + .65 * max(dot(N, d), 0.), .8, trans);
 }
 
+// What the pointer is about to hit, marked the way a desktop would: a dashed line that marches.
+vec3 aimMark(vec3 alb, vec3 wp, float up){ if (uAim.w * gAim < .01) return vec3(0.); vec2 q = wp.xz - uAim.xy; float d = length(q); if (d > uAim.z + 1.) return vec3(0.);
+  float px = max(fwidth(d), .02), rw = max(.055, px * 1.2), dash = smoothstep(.42, .5, abs(fract(atan(q.y, q.x) * floor(uAim.z * 2.4 + 2.) / 6.2832 - uTime * .55) - .5) * 1.9);
+  float ring = smoothstep(rw + px, rw, abs(d - uAim.z)) * dash * step(.5, up), in_ = smoothstep(uAim.z, uAim.z - 1.2, d); vec3 c = uAimCol * uAim.w; return (alb * .26 + .004) * c * in_ * (.35 + .65 * max(up, 0.)) + c * ring * .75; }
 vec3 ambient(vec3 N){ return mix(uAmbDn, uAmbUp, N.y * .5 + .5); }
 
 vec3 shade(vec3 alb, vec3 N, vec3 wp, float trans, float ao){
@@ -71,10 +87,14 @@ vec3 shade(vec3 alb, vec3 N, vec3 wp, float trans, float ao){
   float dif = max(nl, 0.);
   float back = trans * pow(max(dot(-V, uSunDir), 0.), 3.) * 1.2 + trans * .28 * max(-nl, 0.);
   float sh = (dif + back) > .001 ? sunShadow(wp, nl > 0. ? N : uSunDir) * cloudShade(wp.xz) : 0.;
-  vec3 col = alb * (uSunCol * (dif + back) * sh + ambient(N) * ao + localLight(wp, N, trans));
+  float gd = godSd(wp.xz + wp.y * vec2(0., .3)), gm = 1. - smoothstep(-1.1, 1.1, gd), gs = (1. - smoothstep(-.32, .32, gd)) * uGod.w;
+  vec3 col = alb * (uSunCol * (dif + back) * sh * (1. - .97 * gs) + ambient(N) * ao * (1. - .55 * gs) + localLight(wp, N, trans) + uGodLit * gm * (.25 + .75 * max(N.y, 0.)));
   col += alb * uFlash * vec3(.8,.9,1.2) * (.4 + .6 * max(N.y, 0.));
   float rim = pow(1. - max(dot(N, V), 0.), 4.);
   col += rim * alb * uSkyHor * .35 * ao;
+  // Against a low sun everything alive has an edge of light.
+  float bk = pow(max(dot(-V, normalize(uSunDir + vec3(0., .12, 0.))), 0.), 5.) * (1. - uNight); col += pow(1. - max(dot(N, V), 0.), 2.6) * (.10 + alb) * uGlow * bk * (.35 + .65 * sh);
+  col += aimMark(alb, wp, N.y);
   float fd = length(wp.xz - uFriend.xy); col *= mix(1., mix(1.12, .50, smoothstep(1.3, 7.5, fd)), uFriend.z);
   return col;
 }
@@ -88,11 +108,13 @@ vec3 skyColor(vec3 d){
 }
 vec3 fog(vec3 col, vec3 wp){
   vec3 v = wp - uCam; float d = length(v); v /= d;
-  float dens = .00122 * exp(-max(wp.y, 0.) * .006);
+  float dens = .00098 * exp(-max(wp.y, 0.) * .006);
   float f = 1. - exp(-pow(d * dens, 1.25));
-  float low = (1. - exp(-max(d - 90., 0.) * .0035)) * exp(-max(wp.y - 2., 0.) * .09) * .34;
+  float low = (1. - exp(-max(d - 90., 0.) * .0035)) * exp(-max(wp.y - 2., 0.) * .09) * .09;
   f = clamp(f + low * (1. - f), 0., 1.);
-  return mix(col, skyColor(normalize(vec3(v.x, .035, v.z))) * .92, f);
+  // By day the haze has the colour of the sky behind it. As night falls it goes blue, and leaves the glow to the horizon.
+  vec3 hz = skyColor(normalize(vec3(v.x, .035, v.z))) * .92; float du = smoothstep(.12, .5, uNight); hz = mix(hz, hz * .34 + uAmbUp * .30, du);
+  return mix(col, hz, f);
 }
 `;
 
@@ -100,7 +122,7 @@ const HEAD = 'precision highp float;\nprecision highp int;\n';
 
 // Fragment source receives LIGHTING. `vert` is reused for the depth-only shadow pass.
 export function material({ vert, frag, uniforms = {}, sharp = false, ...opts }) {
-  const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader: HEAD + vert, fragmentShader: `${HEAD}${LIGHTING}\nlayout(location=0) out vec4 oCol;\n#define main surface\n${frag}\n#undef main\nvoid main(){ surface(); ${opts.transparent ? '' : sharp ? 'oCol.a = -1.;' : 'oCol.a = 1. / gl_FragCoord.w;'} }`, ...opts });
+  const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...U, ...uniforms }, vertexShader: HEAD + vert, fragmentShader: `${HEAD}${LIGHTING}\nlayout(location=0) out vec4 oCol;\n#define main surface\n${frag}\n#undef main\nvoid main(){ surface(); ${opts.transparent ? '' : sharp ? 'oCol.a = -1. / gl_FragCoord.w;' : 'oCol.a = 1. / gl_FragCoord.w;'} }`, ...opts });
   return m;
 }
 export function castShadow(mesh, defines = {}) {

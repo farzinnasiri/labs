@@ -8,23 +8,32 @@ import { ICONS } from './icons.js';
 import { Nav } from './nav.js';
 
 export const DAY = 170;
-export const S = { HOME: 0, GO: 1, WORK: 2, CHAT: 3, GAZE: 4, FLEE: 5, COWER: 6, GATHER: 7, FOLLOW: 8, SLOT: 9, RITE: 10, HELD: 11, AIR: 12, DOWN: 13, DEAD: 14, MOURN: 15, THROW: 16, FETCH: 17, HAUL: 18, FIRE: 19, STILL: 20, RIOT: 21, PREACH: 22, FEUD: 23, SHUN: 24, LOYAL: 25 };
-export const P = { STAND: 0, WALK: 1, RUN: 2, HOE: 3, GAZE: 4, ARMS: 5, BOW: 6, PRONE: 7, DANCE: 8, COWER: 9, THROW: 10, HELD: 11, TUMBLE: 12, DEAD: 13, CHAT: 14, CARRY: 15, MOURN: 16, FREEZE: 17, PICK: 18, RAGE: 19, HEAVE: 20, BLOCK: 21 };
-export const RITE_POSE = [P.ARMS, P.BOW, P.HOE, P.RUN, P.DANCE, P.FREEZE, P.CHAT];
-export const RITES = ['raising their arms', 'bowing', 'hoeing the bare square', 'running on the spot', 'spinning', 'standing perfectly still', 'all talking at once'];
-const POSE_RITE = { [P.STAND]: 5, [P.WALK]: 4, [P.RUN]: 3, [P.HOE]: 2, [P.GAZE]: 0, [P.ARMS]: 0, [P.BOW]: 1, [P.PRONE]: 1, [P.DANCE]: 4, [P.COWER]: 1, [P.CHAT]: 6, [P.CARRY]: 3, [P.MOURN]: 1, [P.FREEZE]: 5, [P.PICK]: 1 };
+export const S = { HOME: 0, GO: 1, WORK: 2, CHAT: 3, GAZE: 4, FLEE: 5, COWER: 6, GATHER: 7, FOLLOW: 8, SLOT: 9, RITE: 10, HELD: 11, AIR: 12, DOWN: 13, DEAD: 14, MOURN: 15, THROW: 16, FETCH: 17, HAUL: 18, FIRE: 19, STILL: 20, RIOT: 21, PREACH: 22, FEUD: 23, SHUN: 24, LOYAL: 25, SWARM: 26, CAST: 27 };
+export const P = { STAND: 0, WALK: 1, RUN: 2, HOE: 3, GAZE: 4, ARMS: 5, BOW: 6, PRONE: 7, DANCE: 8, COWER: 9, THROW: 10, HELD: 11, TUMBLE: 12, DEAD: 13, CHAT: 14, CARRY: 15, MOURN: 16, FREEZE: 17, PICK: 18, RAGE: 19, HEAVE: 20, BLOCK: 21, HOP: 22, SQUAT: 23, FLAP: 24, WAVE: 25, SHRUG: 26, TELL: 27, SPIN: 28 };
+// What people happen to be doing when something falls out of the sky. Any of it can become a rite.
+export const RITE_POSE = [P.HOP, P.SQUAT, P.FLAP, P.SPIN, P.WAVE, P.HOE, P.CHAT, P.FREEZE];
+export const RITES = ['hopping', 'squatting', 'flapping', 'spinning', 'waving', 'digging', 'talking', 'standing still'];
+export const VERB = ['hops', 'squats', 'flaps', 'spins', 'waves', 'digs', 'talks', 'stands still'];
+export const DO = ['hop', 'squat', 'flap', 'spin', 'wave', 'dig', 'talk', 'stand still'];
+const POSE_RITE = { [P.STAND]: 7, [P.HOE]: 5, [P.GAZE]: 7, [P.DANCE]: 3, [P.SPIN]: 3, [P.CHAT]: 6, [P.FREEZE]: 7, [P.HOP]: 0, [P.SQUAT]: 1, [P.FLAP]: 2, [P.WAVE]: 4 };
 export const PLACES = ['in the fields', 'by the well', 'at the river', 'between the houses', 'on the square', 'in the open'];
 export const JOBS = ['farmer', 'mason', 'baker', 'weaver', 'shepherd', 'child', 'elder'];
 export const EV = { SAW: 0, STRIKE: 1, GIFT: 2, LIFT: 3, SILENCE: 4, DROP: 5, AWE: 6 };
 
 const x0 = (s, i) => s.x[i];
+// The shapes as crowds make them at night: the light part of the arrow and of the hand, the outline and the sand of the glass.
+export const ASPECT = 1.45;
+const HOTS = [[0, 0], [5.5, 0], [6, 20]], FORM = ICONS.map((ic, k) => ic.cells.filter((c) => (k === 2 ? true : c.ink === 0)).map((c) => ({ x: c.x, y: c.y, lit: k === 2 ? c.ink !== 0 : true })));
+const BOX = ICONS.map((ic, k) => [ic.w / 2 - HOTS[k][0], ic.h / 2 - HOTS[k][1], ic.w / 2, ic.h / 2]);
+const BREAD = 80; // how far falling bread is seen in the open valley
+const OWN = 0.3; // how often people see their own kind of god in something that was plainly another
 const SEE = 27, GC = 2, GW = 200;
 
 export class Sim {
   constructor(world, { n = 3000, seed = 11 } = {}) {
     this.w = world;
     this.n = n;
-    this.R = rng(seed);
+    this.R = rng(seed); this.star = -1;
     this.time = 0;
     this.day = 1;
     this.t = 0.2;
@@ -49,6 +58,7 @@ export class Sim {
     this.next = new Int32Array(n);
     this.wear = new Float32Array(400 * 400);
     this.nav = new Nav(world); this.paths = new Array(n).fill(null); this.asked = new Uint8Array(n); this.best = new Float32Array(n).fill(1e9); this.stall = new Float32Array(n); this.squeeze = new Float32Array(n); this.jump = new Float32Array(n).fill(-9); this.seen = new Uint8Array(n); this.lapsed = new Float32Array(n); this.loaf = new Float32Array(n); this.ns = this.R() * 900; this.queue = []; this.qh = 0;
+    this.act = { pose: new Uint8Array(n), run: new Uint8Array(n), lx: new Float32Array(n), lz: new Float32Array(n), god: new Uint8Array(n) }; this.other = new Uint8Array(n); this.calm = false; this.stage = null; this.reach = 1; this.hold = null; this.rock = null; this.slain = [0, 0, 0]; this.tempo = 1; this.gossip = 1; this.mercy = false;
     this.scorch = [];
     this.wearRate = 0.055;
     this.grain = [];
@@ -114,15 +124,15 @@ export class Sim {
   // Neighbourhoods have a character. Some houses see power in everything, some kindness, some only patience,
   // and a few people think there is an explanation. This is why one bolt can found two churches.
   temperament(h, vi) {
-    const r = this.R(); if (r < 0.05) return 3; if (r > 0.88) return 255;
+    const r = this.R(); if (r < 0.05) return 3; if (vi < 2 && r < 0.62) return vi; if (r > 0.88) return 255; // Oum is quick to see power, Tesh to see kindness
     let b = 255, m = 0.615; for (let k = 0; k < 3; k++) { const q = noise(h.x * 0.085 + k * 31 + vi * 7 + this.ns, h.z * 0.085 + k * 17 + this.ns * 0.37); if (q > m) { m = q; b = k; } }
     return b;
   }
-  reads(i, shape) { const b = this.bent[i]; return b < 3 && b !== shape && this.R() < 0.62 ? b : shape; }
+  reads(i, shape) { const b = this.bent[i]; return b < 3 && b !== shape && this.R() < OWN ? b : shape; }
 
   // ---- routine: what they would be doing if you were not here
   go(i, x, z, st = S.GO, timer = 0) {
-    this.state[i] = st;
+    this.state[i] = st; const G = this.stage; if (G && st !== S.CAST) { const dx = x - G.x, dz = z - G.z, d = Math.hypot(dx, dz) || 1; if (d < G.r) { x = G.x + dx / d * (G.r + 1 + this.sense[i] * 5); z = G.z + (dz > 0 ? -dz : dz) / d * (G.r + 1 + this.sense[i] * 5); } }
     this.tx[i] = x; this.tz[i] = z; this.timer[i] = timer; this.paths[i] = null; this.best[i] = 1e9; this.stall[i] = 0;
     this.route(i);
   }
@@ -146,6 +156,7 @@ export class Sim {
   }
 
   routine(i) {
+    if (this.vigil && this.vigil.t > 1 && this.vigil.fl[i] >= 0) { this.state[i] = S.SWARM; return; }
     const { R, w, t } = this, vi = this.vil[i], v = this.v[vi], h = w.houses[this.home[i]];
     this.slot[i] = -1;
     if (t > 0.83 || t < 0.02) { this.go(i, h.doorX, h.doorZ, S.GO); this.timer[i] = -9; return; }
@@ -161,6 +172,7 @@ export class Sim {
       this.go(i, q[0] + (R() - 0.5) * 11, q[1] + (R() - 0.5) * 11, S.FETCH);
       return;
     }
+    if (this.other[i] && this.rock && R() < 0.5) { const a = R() * 6.28, q = 5.5 + R() * 9; this.go(i, this.rock.x + Math.cos(a) * q, this.rock.z + Math.sin(a) * q, S.GO); return; }
     const r = R(), job = this.job[i];
     if (job === 5 && r < 0.75) { this.go(i, v.plaza.x + (R() - 0.5) * 26, v.plaza.z + (R() - 0.5) * 26, S.GO); return; }
     if (job === 0 && r < 0.86 || job === 4 && r < 0.5) {
@@ -175,9 +187,10 @@ export class Sim {
   }
 
   // ---- beliefs
-  settle(i) {
+  settle(i, sure) {
+    if (this.calm && !sure) return; // in the opening nobody believes anything until they have been told
     // The strongest idea crowds out the others. A person ends up with one god, or none.
-    const { c } = this;
+    const { c } = this; if (this.other[i]) { this.creed[i] = 255; return; } // has a god already, thank you
     if ((this.bent[i] === 3 || this.lapsed[i] > this.time) && !this.prophet[i]) { this.creed[i] = 255; return; }
     const a = c[0][i], b = c[1][i], d = c[2][i], s = a + b + d;
     if (s > 1) { c[0][i] /= s; c[1][i] /= s; c[2][i] /= s; }
@@ -195,13 +208,13 @@ export class Sim {
   }
 
   witness(type, shape, x, z, radius, fn) {
-    const r2 = radius * radius;
+    radius *= this.reach; const r2 = radius * radius;
     for (let i = 0; i < this.n; i++) {
       if (this.hidden[i] || this.state[i] === S.DEAD) continue;
       const dx = this.x[i] - x, dz = this.z[i] - z, d2 = dx * dx + dz * dz;
       if (d2 > r2) continue;
       const d = Math.sqrt(d2), p = 1 - d / radius;
-      this.seen[i] = 1;
+      this.seen[i] = 1; if (this.other[i] && p > 0.6 && this.R() < 0.4) this.other[i] = 0; // seeing it with your own eyes is another matter
       this.aware[i] = Math.min(1, this.aware[i] + 0.25 + 0.5 * p);
       const sh = this.reads(i, shape);
       this.c[sh][i] += (0.22 + 0.5 * p) * (this.creed[i] !== 255 && this.creed[i] !== sh ? 0.6 : 1);
@@ -255,22 +268,23 @@ export class Sim {
     // Otherwise they look at the thing itself, which hangs in the air, not at the ground underneath it.
     g.lx = g.near ? g.ex : g.look ? g.look.x : x; g.lz = g.near ? g.ez : g.look ? g.look.z : z;
     if (!present || g.speed > 0.7 || g.giving || g.held >= 0) g.still = 0; else g.still += dt;
-    g.shape = g.giving || g.held >= 0 ? 1 : g.still > 5 ? 2 : g.hover ? 1 : 0;
+    g.shape = g.giving || g.held >= 0 ? 1 : g.wait ? 2 : 0;
   }
 
   strike(x, z) {
     const { w } = this;
-    this.stats.strikes++;
+    this.god.sees = null; this.stats.strikes++; this.blast = { x, z, t: this.time };
     this.god.still = 0;
     let dead = 0;
     const names = [];
     this.witness(EV.STRIKE, 0, x, z, 72, (i, d, p) => {
-      if (d < 1.7 && this.state[i] !== S.HELD) { this.kill(i, x, z); dead++; names.push(i); return; }
-      if (d < 7.5 && this.state[i] !== S.HELD) {
-        const a = Math.atan2(this.z[i] - z, this.x[i] - x), f = (1 - d / 9) * 9;
+      if (d < 1.2 && this.state[i] !== S.HELD && !this.mercy) { this.kill(i, x, z); dead++; names.push(i); return; }
+      if (d < 4.4 && this.state[i] !== S.HELD) {
+        const a = Math.atan2(this.z[i] - z, this.x[i] - x), f = (1 - d / 8) * (this.mercy ? 6.5 : 9);
         this.state[i] = S.AIR; this.vx[i] = Math.cos(a) * f; this.vz[i] = Math.sin(a) * f; this.vy[i] = 3 + f * 0.75; this.y[i] += 0.1; this.timer[i] = 0;
         this.fear[i] = Math.min(1, this.fear[i] + 0.55);
       } else if (d < 34) {
+        this.credit(i, d, 0.5 + p * 0.5);
         this.fear[i] = Math.min(1, this.fear[i] + 0.2 + 0.5 * p);
         this.love[i] *= 0.55;
         if (this.state[i] !== S.HELD && this.state[i] !== S.AIR) this.flee(i, x, z, 2.5 + this.R() * 3);
@@ -282,7 +296,7 @@ export class Sim {
       this.remember(i, d < 34 ? EV.STRIKE : EV.AWE, 0.5 + p, x, z);
     });
     for (const h of w.houses) if (Math.hypot(h.x - x, h.z - z) < h.rad + 1.4 && h.burn <= 0) { h.burn = 26; this.emit('fire', { house: h.id, v: h.v }); }
-    this.scorch.push({ x, z, t: this.time, stones: 0, v: this.nearest(x, z) });
+    this.scorch.push({ x, z, t: this.time });
     if (this.scorch.length > 24) this.scorch.shift();
     for (const v of this.v) {
       const m = v.mon;
@@ -293,32 +307,33 @@ export class Sim {
       }
     }
     if (dead) for (let i = 0; i < this.n; i++) if (!this.hidden[i] && this.state[i] !== S.DEAD && Math.hypot(this.x[i] - x, this.z[i] - z) < 50) this.anger[i] = Math.min(1, this.anger[i] + (0.05 + 0.13 * this.sense[i]) * (1 - 0.6 * this.love[i]));
-    this.stats.killed += dead;
+    this.stats.killed += dead; for (const i of names) this.slain[this.vil[i]]++;
     this.emit('strike', { x, z, dead, names });
     return dead;
   }
 
+  // Skinner's pigeons: whatever you were doing when it happened must have been why.
+  credit(i, d, w) { const rt = POSE_RITE[this.pose[i]], g = this.god; if (rt === undefined || w < this.riteW[i] * 0.6) return; this.rite[i] = rt; this.riteW[i] = Math.max(this.riteW[i], w); (g.sees ||= []).push({ i, rt, d: d + (rt === 7 ? 14 : 0) }); }
+
   give(x, z, dt) {
     const g = this.god;
-    if (!g.giving) { g.giving = true; g.gift = 0; g.ring = 0; g.pulse = 0.75; this.stats.gifts++; this.emit('gift', { x, z }); }
+    if (!g.giving) { g.giving = true; g.sees = null; g.gift = 0; g.ring = 0; g.pulse = 0.75; this.stats.gifts++; this.emit('gift', { x, z }); }
     g.gift += dt;
     g.pulse = (g.pulse || 0) + dt;
-    if (this.grain.length < 260 && this.R() < dt * 34) {
-      const a = this.R() * 6.28, r = Math.sqrt(this.R()) * 6;
+    if (this.grain.length < 640) for (let q = 2; q > 0; q--) {
+      const a = this.R() * 6.28, r = Math.sqrt(this.R()) * 5.5;
       this.grain.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, t: 0 });
     }
     if (g.pulse > 0.8) {
       g.pulse = 0;
-      this.witness(EV.GIFT, 1, x, z, 46, (i, d, p) => {
+      this.witness(EV.GIFT, 1, x, z, this.calm ? 46 : BREAD, (i, d, p) => {
         this.love[i] = Math.min(1, this.love[i] + 0.2 * p + 0.03);
         this.fear[i] *= 1 - 0.14 * p;
         this.anger[i] *= 1 - 0.1 * p;
         if (this.lapsed[i] > this.time) this.lapsed[i] -= 12 * p; // kindness wins people back, slowly
-        // Skinner's pigeons: whatever you were doing when the bread fell must have caused it.
-        const rt = POSE_RITE[this.pose[i]], odd = this.pose[i] === P.WALK || this.pose[i] === P.STAND ? 0.5 : 1;
-        if (rt !== undefined && g.gift < 0.4 && this.state[i] !== S.GATHER && this.state[i] !== S.FLEE && this.state[i] !== S.FOLLOW && p * odd > this.riteW[i] * 0.6) { this.rite[i] = rt; this.riteW[i] = Math.max(this.riteW[i], (0.4 + p * 0.6) * odd); }
+        if (g.gift < 0.4 && this.state[i] !== S.GATHER && this.state[i] !== S.FLEE && this.state[i] !== S.FOLLOW) this.credit(i, d, (0.4 + p * 0.6) * (this.pose[i] === P.STAND ? 0.5 : 1));
         this.remember(i, EV.GIFT, 0.4 + p * 0.7, x, z);
-        if (d < 34 && this.busy(i) && this.state[i] !== S.GATHER && this.R() < 0.6 && this.fear[i] < 0.75) {
+        if (d < 34 && this.busy(i) && this.state[i] !== S.GATHER && this.state[i] !== S.SWARM && this.R() < 0.6 && this.fear[i] < 0.75) {
           // Everybody finds a place in the round, with room to kneel.
           for (let q = 0; q < 6; q++) { const k = g.ring++, a = k * 2.39996, r = 2.4 + 1.02 * Math.sqrt(k), px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (this.nav.at(px, pz) < 0.6) continue; this.go(i, px, pz, S.GATHER, 4 + this.R() * 4); break; }
         }
@@ -366,7 +381,7 @@ export class Sim {
       this.witness(EV.DROP, 1, x[i], z[i], 34, (j, d, p) => { this.love[j] = Math.min(1, this.love[j] + 0.2 * p + 0.05); if (this.busy(j) && this.R() < 0.6) this.go(j, x[i] + (this.R() - 0.5) * 9, z[i] + (this.R() - 0.5) * 9, S.FOLLOW, 5 + this.R() * 6); });
       return;
     }
-    if (hard > 17 && !wet) {
+    if (hard > 17 && !wet && !this.mercy) {
       this.witness(EV.STRIKE, 1, x[i], z[i], 36, (j, d, p) => { this.fear[j] = Math.min(1, this.fear[j] + 0.35 * p); this.remember(j, EV.DROP, 0.5 + p, x[i], z[i]); });
       this.stats.killed++;
       this.kill(i, x[i], z[i]);
@@ -425,8 +440,8 @@ export class Sim {
     }
   }
 
-  busy(i) { const s = this.state[i]; return s === S.GO || s === S.WORK || s === S.CHAT || s === S.GAZE || s === S.FOLLOW || s === S.FETCH || s === S.HAUL || s === S.FIRE || s === S.STILL || s === S.GATHER || s === S.COWER || s === S.FEUD || s === S.SHUN; }
-  gaze(i, x, z, t) { this.state[i] = S.GAZE; this.timer[i] = t; this.tx[i] = x; this.tz[i] = z; }
+  busy(i) { const s = this.state[i]; return s === S.SWARM || s === S.GO || s === S.WORK || s === S.CHAT || s === S.GAZE || s === S.FOLLOW || s === S.FETCH || s === S.HAUL || s === S.FIRE || s === S.STILL || s === S.GATHER || s === S.COWER || s === S.FEUD || s === S.SHUN; }
+  gaze(i, x, z, t) { if (this.state[i] === S.SWARM && this.vigil) return; this.state[i] = S.GAZE; this.timer[i] = t; this.tx[i] = x; this.tz[i] = z; }
   flee(i, x, z, t) {
     const a = Math.atan2(this.z[i] - z, this.x[i] - x) + (this.R() - 0.5) * 0.8;
     this.go(i, clamp(this.x[i] + Math.cos(a) * 22, -170, 170), clamp(this.z[i] + Math.sin(a) * 22, -180, 130), S.FLEE, t);
@@ -442,19 +457,20 @@ export class Sim {
     this.bored[i] = Math.max(0, this.bored[i] - dt * 0.02);
     this.memW[i] *= 1 - 0.002 * dt;
     if (st === S.HELD || st === S.AIR || st === S.DEAD || this.hidden[i]) return;
-
+    if (st === S.CAST) { const d = Math.hypot(g.x - this.x[i], g.z - this.z[i]), p = 1 - d / SEE; if (g.present && p > 0) { this.seen[i] = 1; this.aware[i] = Math.min(1, this.aware[i] + 0.12 * p * dt * 4); if (this.memType[i] === 255) this.remember(i, EV.SAW, 0.15 + p * 0.2, g.x, g.z); } return; }
+    if (st === S.SWARM) { const g2 = this.god, k = Math.exp(-Math.hypot(g2.x - this.x[i], g2.z - this.z[i]) / 60); this.c[this.reads(i, this.vigil ? this.vigil.shape : 0)][i] += 0.010 * k * dt * 4; if (R() < dt * 0.8) { const j = this.someone(i, 2.4); if (j >= 0) { this.tell(i, j); this.tell(j, i); } } this.love[i] = Math.min(0.5, this.love[i] + 0.004 * dt * 4); this.aware[i] = Math.min(1, this.aware[i] + 0.01 * dt * 4); this.settle(i); return; }
     const dx = g.x - this.x[i], dz = g.z - this.z[i], d = Math.hypot(dx, dz);
-    if (g.present && d < SEE) {
+    if (g.present && !this.calm && d < SEE) {
       const p = 1 - d / SEE;
       this.seen[i] = 1;
       // The first time anybody sees you, they jump.
       if (this.aware[i] < 0.03 && this.busy(i)) { this.jump[i] = this.time + R() * 0.12; this.gaze(i, g.x, g.z, 0.9 + R() * 1.6); this.aware[i] += 0.04; return; }
       this.aware[i] = Math.min(1, this.aware[i] + 0.035 * p * dt * 4);
       // Silence can be read too: as power held back, or as kindness that has not arrived yet.
-      if (g.shape === 2) { const k = this.bent[i] < 2 && this.sense[i] < 0.62 ? this.bent[i] : 2; this.c[k][i] += 0.075 * p * dt * 4 * (this.creed[i] !== 255 && this.creed[i] !== k ? 0.55 : 1); }
+      if (g.shape === 2) { const k = this.bent[i] < 2 && this.sense[i] < OWN ? this.bent[i] : 2; this.c[k][i] += 0.075 * p * dt * 4 * (this.creed[i] !== 255 && this.creed[i] !== k ? 0.55 : 1); }
       else if (g.held < 0 && !g.giving) this.c[0][i] += 0.006 * p * dt * 4;
       if (this.memType[i] === 255) this.remember(i, EV.SAW, 0.15 + p * 0.2, g.x, g.z);
-      if (g.shape === 2 && g.still > 8) this.remember(i, EV.SILENCE, 0.35 + p * 0.4, g.x, g.z);
+      if (g.shape === 2) this.remember(i, EV.SILENCE, 0.35 + p * 0.4, g.x, g.z);
       this.settle(i);
       if (i === g.friend && g.near && st === S.GAZE) return; // you are looking at each other
       if (this.busy(i) && st !== S.GATHER && this.bored[i] < 1) { // bread first, wonder later
@@ -480,7 +496,7 @@ export class Sim {
     }
     const v = this.v[this.vil[i]];
     // Talk to whoever is standing nearest.
-    if (R() < dt * (this.t > 0.54 && this.t < 0.84 ? 1.15 : 0.5) + (this.prophet[i] ? dt * 3 : 0)) {
+    if (R() < dt * this.gossip * (this.t > 0.54 && this.t < 0.84 ? 1.15 : 0.5) + (this.prophet[i] ? dt * 3 : 0)) {
       const j = this.someone(i, this.prophet[i] ? 6 : 2.6);
       if (j >= 0) {
         this.tell(i, j); this.tell(j, i);
@@ -525,7 +541,7 @@ export class Sim {
       for (let j = this.grid[gz * GW + gx]; j >= 0 && cnt < 40; j = this.next[j]) {
         if (j === i) continue; cnt++;
         const qx = x[i] - x[j], qz = z[i] - z[j], q = qx * qx + qz * qz;
-        const own = j === this.god.friend || i === this.god.friend ? 1.9 : 1.1;
+        const own = j === this.god.friend || i === this.god.friend ? 1.9 : this.state[i] === S.SWARM ? 0.60 : 1.1;
         if (q < own * own && q > 1e-6) { const l = Math.sqrt(q), k = (own - l) * (own > 1.5 ? (i === this.god.friend ? 0.2 : 1) : 1.5); ax += qx / l * k; az += qz / l * k; m++; }
       }
     }
@@ -538,9 +554,10 @@ export class Sim {
     switch (st) {
       case S.GO:
         if (this.t > 0.83 || this.t < 0.02) { this.hidden[i] = 1; this.state[i] = S.HOME; this.timer[i] = R() * 9; return; }
-        this.pose[i] = P.STAND;
+        this.pose[i] = this.other[i] || this.riteW[i] > 0.3 && this.sense[i] < 0.6 ? RITE_POSE[this.rite[i]] : this.sense[i] < 0.30 ? RITE_POSE[(this.sense[i] * 16.6) | 0] : P.STAND;
         if (this.timer[i] < -(1 + this.sense[i] * 4)) this.routine(i);
         return;
+      case S.CAST: { const A = this.act, g = this.god; this.pose[i] = A.pose[i]; if (A.god[i]) this.lookAt(i, g.x, g.z, dt); else this.lookAt(i, A.lx[i], A.lz[i], dt); return; }
       case S.WORK: this.pose[i] = P.HOE; if (this.timer[i] < 0) this.routine(i); return;
       case S.FIRE:
         this.pose[i] = this.sense[i] < 0.3 ? P.DANCE : this.sense[i] < 0.75 ? P.CHAT : P.STAND;
@@ -551,7 +568,7 @@ export class Sim {
       case S.FOLLOW: {
         const g = this.god;
         this.lookAt(i, g.lx, g.lz, dt);
-        this.pose[i] = this.love[i] > 0.35 ? (this.sense[i] < 0.12 ? P.DANCE : this.sense[i] < 0.4 ? P.BOW : P.ARMS) : P.GAZE;
+        this.pose[i] = this.love[i] > 0.35 ? (this.riteW[i] > 0.3 ? RITE_POSE[this.rite[i]] : this.sense[i] < 0.4 ? P.BOW : P.ARMS) : P.GAZE;
         if (this.timer[i] < 0) { if (g.present && Math.hypot(g.x - this.x[i], g.z - this.z[i]) < 14) this.gaze(i, g.x, g.z, 2 + R() * 3); else this.routine(i); }
         return;
       }
@@ -615,7 +632,7 @@ export class Sim {
     }
     if (this.squeeze[i] > 0) this.squeeze[i] -= dt;
     if (d < (last ? (st === S.SLOT ? 0.25 : 0.7) : 1.3)) { if (last) this.arrive(i, dt); else { const p = this.paths[i]; if (p) p.length -= 2; this.route(i); } return; }
-    const run = st === S.FLEE || st === S.GATHER || st === S.RIOT || st === S.MOURN;
+    const run = st === S.CAST && this.act.run[i] || st === S.FLEE || st === S.GATHER || st === S.RIOT || st === S.MOURN;
     let sp = (st === S.SLOT ? 2.3 : this.pace[i]) * (run ? 2.5 : st === S.FOLLOW ? 1.9 : st === S.FEUD ? 2 : st === S.SLOT ? 2.2 : st === S.HAUL ? 1.3 : st === S.FETCH ? 1.9 : 1);
     if (st === S.SLOT && d < 1.5) sp *= 0.35 + d * 0.4;
     let ux = dx / d, uz = dz / d;
@@ -635,6 +652,7 @@ export class Sim {
       const qx = x[i] - s.x, qz = z[i] - s.z, q = qx * qx + qz * qz;
       if (q < 22 && this.fear[i] > 0.12) { const l = Math.sqrt(q) || 1; ux += (qx / l) * 1.1 - (qz / l) * 0.6; uz += (qz / l) * 1.1 + (qx / l) * 0.6; }
     }
+    const G = this.stage; if (G && st !== S.CAST) { const qx = x[i] - G.x, qz = z[i] - G.z, l = Math.hypot(qx, qz) || 1; if (l < G.r) { ux += qx / l * 1.6; uz += qz / l * 1.6; } }
     // Personal space.
     this.apart(i); ux += this.ax * 0.9; uz += this.az * 0.9;
     // Nobody can walk into a wall of backs: when it is packed, near enough is there.
@@ -655,10 +673,10 @@ export class Sim {
     const { n, x, z, grid, next } = this;
     this.time += dt;
     const t0 = this.t;
-    this.t += dt / DAY * (this.t > 0.17 && this.t < 0.43 ? 1.6 : 1); // noon is nobody's best hour
+    if (this.hold !== null) this.t += dt * this.hold; else this.t += dt / DAY * (this.vigil ? (this.t < 0.622 ? 2.4 : this.t < 0.662 ? 0.24 : 0.6) : 1) * (this.t > 0.17 && this.t < 0.43 ? 1.6 : 1) * this.tempo; // noon is nobody's best hour
     if (this.t >= 1) { this.t -= 1; this.day++; this.emit('dawn', {}); }
-    if (t0 < 0.58 && this.t >= 0.58) this.v.forEach((v) => this.assemble(v));
-    if (t0 < 0.455 && this.t >= 0.455) this.feud();
+    if (t0 < 0.58 && this.t >= 0.58 && !this.vigil && this.hold === null) { if (this.v[0].believers + this.v[1].believers > 300 && !this.v.some((v) => v.riot)) this.descend(); else this.v.forEach((v) => this.assemble(v)); }
+    if (t0 < 0.455 && this.t >= 0.455 && this.hold === null) this.feud();
     if (t0 < 0.83 && this.t >= 0.83) for (const v of this.v) v.assembly = 0;
     this.frame++;
     grid.fill(-1);
@@ -667,7 +685,7 @@ export class Sim {
       const k = ((z[i] + HALF) / GC | 0) * GW + ((x[i] + HALF) / GC | 0);
       next[i] = grid[k]; grid[k] = i;
     }
-    this.findPaths(14);
+    this.findPaths(14); if (this.vigil) this.vigilStep(dt);
     for (const v of this.v) { v.hauling = v.hn; v.hn = 0; }
     if (this.god.friend >= 0 && this.god.near) this.part(dt);
     const g = this.god, STR = 12, ph = this.frame % STR;
@@ -677,9 +695,10 @@ export class Sim {
         case S.HOME:
           if (this.t > 0.02 && this.t < 0.6) { this.timer[i] -= dt; if (this.timer[i] < 0) { this.hidden[i] = 0; const h = this.w.houses[this.home[i]]; x[i] = h.doorX; z[i] = h.doorZ; this.routine(i); } }
           break;
+        case S.SWARM: this.swarm(i, dt); break;
         case S.CHAT: this.speed[i] = 0; this.pose[i] = P.CHAT; this.lookAt(i, this.tx[i], this.tz[i], dt); if (this.timer[i] < 0) this.routine(i); break;
         case S.GAZE:
-          this.speed[i] = 0; this.pose[i] = this.love[i] > 0.35 && this.love[i] > this.fear[i] ? (this.sense[i] < 0.4 ? P.BOW : P.ARMS) : P.GAZE;
+          this.speed[i] = 0; this.pose[i] = this.love[i] > 0.35 && this.love[i] > this.fear[i] ? (this.riteW[i] > 0.3 ? RITE_POSE[this.rite[i]] : this.sense[i] < 0.4 ? P.BOW : P.ARMS) : P.GAZE;
           if (g.present && Math.hypot(g.x - x[i], g.z - z[i]) < SEE && !this.v[this.vil[i]].riot) this.lookAt(i, g.lx, g.lz, dt); else this.lookAt(i, this.tx[i], this.tz[i], dt);
           if (this.timer[i] < 0) this.routine(i);
           break;
@@ -709,13 +728,13 @@ export class Sim {
         default: this.move(i, dt);
       }
       const st = this.state[i];
-      if (this.speed[i] < 0.05 && (i + this.frame) % 2 === 0 && st !== S.HELD && st !== S.AIR && st !== S.DEAD && st !== S.RITE && st !== S.HOME) {
+      if (st !== S.SWARM && this.speed[i] < 0.05 && (i + this.frame) % 2 === 0 && st !== S.HELD && st !== S.AIR && st !== S.DEAD && st !== S.RITE && st !== S.HOME) {
         this.apart(i); const l = Math.hypot(this.ax, this.az);
-        if (l > 0.12) { const k = Math.min(1, 1 / l) * dt * 2.6, nx = x[i] + this.ax * k, nz = z[i] + this.az * k; if (this.w.obstacle(nx, nz) > 0.2 && (riverDist(nx, nz) > 0 || this.w.onBridge(nx, nz))) { x[i] = nx; z[i] = nz; if (st !== S.SLOT && this.wx[i] === this.tx[i] && this.wz[i] === this.tz[i] && Math.hypot(this.tx[i] - nx, this.tz[i] - nz) < 1.6 && (st === S.GATHER || st === S.FOLLOW || st === S.FIRE || st === S.RIOT || st === S.FEUD)) { this.tx[i] = this.wx[i] = nx; this.tz[i] = this.wz[i] = nz; } } }
+        if (l > 0.12) { const k = Math.min(1, 1 / l) * dt * 2.6, nx = x[i] + this.ax * k, nz = z[i] + this.az * k; if (this.w.obstacle(nx, nz) > 0.2 && (riverDist(nx, nz) > 0 || this.w.onBridge(nx, nz))) { x[i] = nx; z[i] = nz; if (st !== S.SLOT && this.wx[i] === this.tx[i] && this.wz[i] === this.tz[i] && Math.hypot(this.tx[i] - nx, this.tz[i] - nz) < 1.6 && (st === S.CAST || st === S.GATHER || st === S.FOLLOW || st === S.FIRE || st === S.RIOT || st === S.FEUD)) { this.tx[i] = this.wx[i] = nx; this.tz[i] = this.wz[i] = nz; } } }
       }
-      if (st !== S.HELD && st !== S.AIR) this.y[i] = this.w.walkY(x[i], z[i]);
+      if (st !== S.HELD && st !== S.AIR) this.y[i] = st === S.SWARM && !this.w.onBridge(x[i], z[i]) ? Math.max(this.w.height(x[i], z[i]), -0.55) : this.w.walkY(x[i], z[i]);
     }
-    for (let k = this.grain.length - 1; k >= 0; k--) { this.grain[k].t += dt; if (this.grain[k].t > 13) this.grain.splice(k, 1); }
+    for (let k = this.grain.length - 1; k >= 0; k--) { this.grain[k].t += dt; if (this.grain[k].t > 16) this.grain.splice(k, 1); }
     for (const h of this.w.houses) if (h.burn > 0) { h.burn -= dt; h.char = 1; if (this.R() < dt * 0.05) { const near = this.w.houses.filter((q) => q !== h && q.v === h.v && !(q.burn > 0) && !(q.char > 0.2) && Math.hypot(q.x - h.x, q.z - h.z) < q.rad + h.rad + 0.8); if (near.length) near[(this.R() * near.length) | 0].burn = 22; } } else if (h.char > 0) h.char -= dt / 140;
     if (this.frame % 30 === 0) this.census(dt * 30);
     if (this.frame % 240 === 0) for (let k = 0; k < this.wear.length; k++) this.wear[k] *= 0.985;
@@ -731,8 +750,6 @@ export class Sim {
   }
 
   census(dt) {
-    // Places you struck get fenced off, one stone at a time, by whoever happens to pass and believes.
-    for (const s of this.scorch) if (s.stones < 12 && this.time - s.t > 12 && !this.v[s.v].riot && !this.scorch.some((o) => o !== s && o.t < s.t && Math.hypot(o.x - s.x, o.z - s.z) < 13)) for (let k = 0; k < 40; k++) { const i = (this.R() * this.n) | 0; if (this.creed[i] !== 255 && !this.hidden[i] && Math.hypot(this.x[i] - s.x, this.z[i] - s.z) < 26 && this.R() < 0.5) { s.stones++; break; } }
     for (const v of this.v) { v.pop = 0; v.share = [0, 0, 0]; v.aware = v.love = v.fear = v.anger = 0; v.riteT = new Float32Array(RITES.length); v.believers = 0; }
     for (let i = 0; i < this.n; i++) {
       const v = this.v[this.vil[i]];
@@ -768,7 +785,7 @@ export class Sim {
             v.history.push({ t: this.time, creed: top });
             let saw = 0; for (let i = 0; i < this.n; i++) if (this.vil[i] === v.id && this.creed[i] === top && this.seen[i]) saw++;
             this.emit(old < 0 ? 'doctrine' : 'reformation', { v: v.id, creed: top, old, saw: saw / (v.share[top] * v.pop) });
-            if (m.built > 0) this.topple(v, 'reformation');
+            if (m.built > 0) this.topple(v, 'reformation'); else m.creed = -1; // plans for the old god are thrown away too
           }
         }
       }
@@ -808,6 +825,69 @@ export class Sim {
     }
     if (s.creed >= 0 && this.t < 0.6 && s.built < s.blocks.length) s.built = Math.min(s.blocks.length, s.built + 3);
   }
+
+  // ---- the vigil. Whoever believes takes a light and stands under it, in its shape, and when it moves they run after it.
+  descend() {
+    const F = () => ({ n: 0, s: 2, x: this.god.x, z: this.god.z, hist: new Float32Array(256).fill(NaN), h: 0 });
+    this.vigil = { t: 0, n: 0, shape: 0, act: 0, f: [F(), F(), F()], fl: new Int8Array(this.n).fill(-1), ox: new Float32Array(this.n), oz: new Float32Array(this.n), next: 0 };
+    this.flocks(false); this.emit('descend');
+  }
+  // Which crowd does somebody run with? The one that believes what they believe. The undecided run after whatever is nearest to happening.
+  flocks(first) {
+    const V = this.vigil, want = new Int8Array(this.n).fill(-1), n = [0, 0, 0], moved = [0, 0, 0];
+    for (let i = 0; i < this.n; i++) if (this.state[i] !== S.DEAD && this.creed[i] < 3 && this.vil[i] !== 2) { want[i] = this.creed[i] < 3 && !first ? this.creed[i] : V.act; n[want[i]]++; }
+    const small = n.map((c) => c < 45); for (let i = 0; i < this.n; i++) if (want[i] >= 0 && small[want[i]] && want[i] !== V.act) want[i] = V.act;
+    for (let i = 0; i < this.n; i++) if (want[i] !== V.fl[i]) { if (want[i] >= 0) moved[want[i]]++; if (V.fl[i] >= 0) moved[V.fl[i]]++; }
+    for (let k = 0; k < 3; k++) {
+      if (moved[k] < (first ? 1 : Math.max(5, V.f[k].n * 0.02))) continue;
+      const ids = []; for (let i = 0; i < this.n; i++) { if (want[i] === k) { V.fl[i] = k; ids.push(i); } else if (V.fl[i] === k && want[i] < 0) V.fl[i] = -1; }
+      const f = V.f[k]; if (f.n < 45 && ids.length >= 45 && !first) { const v = this.v[k === 1 ? 1 : 0]; if (k !== V.act) { f.x = v.ground.x; f.z = v.ground.z; f.hist.fill(NaN); this.emit('schism', { creed: k, count: ids.length }); } }
+      f.n = ids.length; if (!f.n) continue;
+      const cells = FORM[k], hot = HOTS[k]; f.s = Math.sqrt((f.n * 0.36) / (cells.length * ASPECT)); const list = [];
+      for (let j = 0; j < f.n; j++) { const c = cells[Math.floor((j / f.n) * cells.length)]; list.push([(c.x - hot[0] + ((j * 0.61803) % 1) * 0.94 - 0.47) * f.s, (c.y - hot[1] + ((j * 0.75488) % 1) * 0.94 - 0.47) * f.s * ASPECT, c.lit]); }
+      const sort = (q, fx, fz) => { q.sort((c, d) => fx(c) - fx(d)); const m = Math.ceil(Math.sqrt(q.length)), o = []; for (let j = 0; j < q.length; j += m) o.push(...q.slice(j, j + m).sort((c, d) => fz(c) - fz(d))); return o; };
+      const A = sort(ids, (i) => this.x[i], (i) => this.z[i]), B = sort(list, (q) => q[0], (q) => q[1]); A.forEach((i, j) => { V.ox[i] = B[j][0]; V.oz[i] = B[j][1]; this.ink[i] = B[j][2] ? 0 : 1; });
+    }
+  }
+  // Word travels outwards from wherever it hangs; people drop what they are doing one after another.
+  vigilStep(dt) {
+    if (this.hold === null && this.t > 0.83) { this.endVigil(); this.emit('home'); return; }
+    const V = this.vigil, g = this.god; V.t += dt; V.shape = g.giving || g.held >= 0 ? 1 : g.shape;
+    if (V.f[V.shape].n >= 45 || g.giving) V.act = V.shape; else if (V.f[V.act].n < 45) V.act = V.f.reduce((b, f, k) => (f.n > V.f[b].n ? k : b), 0);
+    if (V.t > V.next) { V.next = V.t + 0.6; this.flocks(false); }
+    // The god leads its own believers. The others stay where it was last what they think it is, and keep their distance.
+    const A = V.f[V.act], box = (k) => { const f = V.f[k], q = BOX[k]; return [f.x + q[0] * f.s, f.z + q[1] * f.s * ASPECT, q[2] * f.s + 5, q[3] * f.s * ASPECT + 6]; };
+    if (g.present && !V.still) { const q = BOX[V.act]; A.x = clamp(g.x - (q[0] + q[2]) * A.s - 5, -66, 40); A.z = clamp(g.z, -14, 10); } // beside it, in the same shape // tip to tip, like a reflection
+    for (let k = 0; k < 3; k++) { const f = V.f[k]; if (f.n && k !== V.act) for (let q = 0; q < 3; q++) { if (q === k || !V.f[q].n) continue; const m = box(k), o = box(q), px = m[2] + o[2] - Math.abs(m[0] - o[0]), pz = m[3] + o[3] - Math.abs(m[1] - o[1]); if (px <= 0 || pz <= 0) continue; // Out of the way means to the nearer side, unless that is out of sight: then right through and to the other.
+        const v = (q === V.act ? 17 : 8) * dt, to = (d) => o[0] + d * (m[2] + o[2]), ok = (d) => to(d) > -48 && to(d) < 50; let d = m[0] < o[0] ? -1 : 1;
+        if (ok(d)) f.x += d * Math.min(v, px); else if (ok(-d)) f.x -= d * v * 1.6; else { f.z += (m[1] < o[1] ? -1 : 1) * Math.min(v, pz); f.z = clamp(f.z, -60, 30); } }
+      f.rot = this.upright ? this.upright(f.x) : 0; f.h = (f.h + 1) % 128; f.hist[f.h * 2] = f.x; f.hist[f.h * 2 + 1] = f.z; }
+    const reach = V.t * 62; V.n = 0;
+    for (let i = 0; i < this.n; i++) { const st = this.state[i]; if (i === this.star && V.t < 9) continue; if (st === S.SWARM) { V.n++; if (V.fl[i] < 0) this.routine(i); continue; } if (V.fl[i] < 0 || this.hidden[i] || !(this.busy(i) || st === S.PREACH) || st === S.FLEE) continue; const d = Math.hypot(this.x[i] - A.x, this.z[i] - A.z); if (d < reach - this.sense[i] * 26) { if (V.t < 6) this.jump[i] = this.time; this.state[i] = S.SWARM; this.timer[i] = 0; } }
+  }
+  swarm(i, dt) {
+    const V = this.vigil, { x, z, w } = this; if (!V || V.fl[i] < 0) { this.routine(i); return; }
+    const f = V.f[V.fl[i]], dl = Math.min(100, Math.hypot(V.ox[i], V.oz[i]) * 0.26) | 0, q = ((f.h - dl + 128) % 128) * 2;
+    let cx = f.hist[q], cz = f.hist[q + 1]; if (cx !== cx) { cx = f.x; cz = f.z; }
+    // Every shape stands upright for whoever is looking.
+    const ra = f.rot || 0, rc = Math.cos(ra), rs = Math.sin(ra), tx = clamp(cx + V.ox[i] * rc + V.oz[i] * rs, -186, 186), tz = clamp(cz - V.ox[i] * rs + V.oz[i] * rc, -186, 146); let ux = tx - x[i], uz = tz - z[i]; const d = Math.hypot(ux, uz) || 1e-4, near = d < 1.1;
+    const vmax = 11 + this.sense[i] * 5 + Math.min(15, d * 0.17), sp = Math.min(vmax, d * 2.8); ux *= sp / d; uz *= sp / d;
+    const ob = w.obstacle(x[i], z[i]);
+    if (ob < 1.4) { const e = 0.6, gx = w.obstacle(x[i] + e, z[i]) - w.obstacle(x[i] - e, z[i]), gz = w.obstacle(x[i], z[i] + e) - w.obstacle(x[i], z[i] - e), l = Math.hypot(gx, gz) || 1, nx = gx / l, nz = gz / l, into = ux * nx + uz * nz, k = clamp(1.3 - ob, 0, 1.2); if (into < 0) { ux -= nx * into * k; uz -= nz * into * k; const s = ux * -nz + uz * nx > 0 ? 1 : -1; ux += -nz * s * -into * 0.6 * k; uz += nx * s * -into * 0.6 * k; } if (ob < 0.5) { ux += nx * 5 * (0.6 - ob); uz += nz * 5 * (0.6 - ob); } }
+    this.apart(i); ux += this.ax * (near ? 0.7 : 2.2); uz += this.az * (near ? 0.7 : 2.2);
+    const m = Math.min(1, dt * (d > 4 ? 5 : 9)); this.vx[i] += (ux - this.vx[i]) * m; this.vz[i] += (uz - this.vz[i]) * m;
+    x[i] = clamp(x[i] + this.vx[i] * dt, -190, 190); z[i] = clamp(z[i] + this.vz[i] * dt, -190, 150); const v = (this.speed[i] = Math.hypot(this.vx[i], this.vz[i]));
+    if (v > 1.3) { this.lookAt(i, x[i] + this.vx[i], z[i] + this.vz[i], dt); this.pose[i] = v > 3 ? P.RUN : P.WALK; } else { this.speed[i] = 0; this.lookAt(i, this.god.lx, this.god.lz, dt, true); this.pose[i] = V.fl[i] === 2 ? P.FREEZE : this.riteW[i] > 0.05 && this.sense[i] < 0.7 ? RITE_POSE[this.rite[i]] : P.ARMS; }
+  }
+
+  endVigil() { this.vigil = null; for (let i = 0; i < this.n; i++) if (this.state[i] === S.SWARM) this.routine(i); }
+  // In the story, telling somebody always works. In the open valley it takes a while, and sometimes a friend.
+  convince(from, i, creed, rite) {
+    for (const c of this.c) c[i] *= 0.2; this.c[creed][i] = 0.75; this.aware[i] = Math.max(this.aware[i], 0.7); this.love[i] = Math.max(this.love[i], 0.45); this.fear[i] *= 0.4; this.rite[i] = rite; this.riteW[i] = 0.9;
+    if (from !== i) { this.memType[i] = EV.GIFT; this.memFrom[i] = from; this.memW[i] = 0.6; this.memPlace[i] = this.memPlace[from]; this.stats.told++; } this.settle(i, true);
+  }
+  cast(i, x, z, pose, { run = false, god = true, lx = x, lz = z + 30 } = {}) { const A = this.act; A.pose[i] = pose; A.run[i] = run ? 1 : 0; A.god[i] = god ? 1 : 0; A.lx[i] = lx; A.lz[i] = lz; this.go(i, x, z, S.CAST); }
+  pose_(i, pose, god = true) { this.act.pose[i] = pose; this.act.god[i] = god ? 1 : 0; }
 
   temper(v) { return v.fear > v.love + 0.08 ? 1 : v.love > v.fear + 0.08 ? 2 : 0; }
 
@@ -897,7 +977,7 @@ export class Sim {
   name(i) {
     let s = this.nameSeed[i];
     const pick = (a) => { const r = a[s % a.length]; s = Math.floor(s / a.length); return r; };
-    return pick(['Ma', 'Do', 'Il', 'Sa', 'Be', 'Tor', 'Wen', 'Os', 'Ha', 'Li', 'Ro', 'Ed', 'Fen', 'Gri', 'Pe', 'Una', 'Hob', 'Jo', 'Nel', 'Ko']) + pick(['ren', 'v', 'sa', 'ric', 'la', 'mo', 'by', 'ta', 'wyn', 'da', 'k', 'lin', 'th', 'ne', 'bo', 'ra']);
+    return pick(['Ma', 'Do', 'Il', 'Sa', 'Be', 'Tor', 'Wen', 'Os', 'Ha', 'Li', 'Ro', 'Ed', 'Fen', 'Gri', 'Pe', 'Una', 'Hob', 'Jo', 'Nel', 'Ko']) + pick(['ren', 'v', 'sa', 'ric', 'la', 'mo', 'by', 'ta', 'wyn', 'da', 'k', 'lin', 'th', 'nna', 'bo', 'ra']);
   }
   describe(i) {
     const nm = this.name(i), v = this.v[this.vil[i]].name, a = Math.floor(this.age[i]), k = this.kin[i], kid = this.job[i] === 5;
@@ -908,7 +988,7 @@ export class Sim {
     const src = from >= 0 ? `${this.name(from)} says ` : '';
     const T = {
       [EV.SAW]: `${src ? src + 'there is' : 'Has seen'} something in the sky ${place}`,
-      [EV.STRIKE]: `${src || 'Saw '}you struck${src ? '' : ''} ${place}`,
+      [EV.STRIKE]: `${src || 'Saw '}you ${src ? 'struck' : 'strike'} ${place}`,
       [EV.AWE]: `${src || 'Watched '}a beautiful light ${src ? 'fell' : 'fall'} far away`,
       [EV.GIFT]: `${src || 'Was there when '}bread fell ${place}`,
       [EV.LIFT]: this.prophet[i] ? 'You held them. Nobody will hear the end of it' : `${src || 'Saw '}you lift${src ? 'ed' : ''} someone ${place}`,

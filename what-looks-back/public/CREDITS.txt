@@ -1,6 +1,0 @@
-What Looks Back
-Models, textures, places: Poly Haven (CC0). Bodies, hair, clothes: MakeHuman system assets (CC0). Robe and hood: Donitz, MakeHuman community pack "suits02" (CC0).
-Motion: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed.com).
-Lettering: IM Fell English, copyright (c) 2010 Igino Marini (mail@iginomarini.com), and Uncial Antiqua, copyright (c) 2011 Brian J. Bonislawsky DBA Astigmatic (AOETI), Reserved Font Names "Uncial Antiqua". Both under the SIL Open Font License 1.1 (see OFL.txt), reduced to the characters used here; the trimmed Uncial Antiqua is renamed "Mirror Letters".
-Face finding (only if you choose the camera): pico.js and its face cascade by Nenad Markus (MIT).
-Code libraries: three.js (MIT), meshoptimizer decoder (MIT).

@@ -1,27 +1,38 @@
-// Verlet curtains: four velvet drapes that hang from the rods and get dragged towards the well.
+// Four velvet drapes and the rug: Verlet cloth on coarse control grids. The renderer draws them as smooth B-spline surfaces.
 import { WINDOWS, WY, X } from './room.js';
-const W = 33, H = 27, N = W * H;
-export class Curtains {
+const TAU = Math.PI * 2, CW = 25, CH = 23, RW = 33, RH = 23;
+export class Cloths {
   constructor() {
-    this.c = []; for (const [a, b] of WINDOWS) for (const s of [0, 1]) { const w0 = .40, z0 = s ? b + .27 - w0 : a - .27, top = WY[1] + .19, len = top - .015, p = new Float32Array(N * 3), rest = 0; const zz = [], xx = [];
-      for (let i = 0; i < W; i++) { zz[i] = z0 + w0 * i / (W - 1); xx[i] = -X + .13 + Math.sin(i / (W - 1) * Math.PI * 8) * .045; }
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = (j * W + i) * 3, t = j / (H - 1); const pinch = 1 - .1 * Math.sin(t * Math.PI); p[k] = -X + .13 + (xx[i] + X - .13) * (.75 + t * .5); p[k + 1] = top - len * t; p[k + 2] = z0 + w0 / 2 + (zz[i] - z0 - w0 / 2) * pinch; }
-      const L = []; const link = (a, b, s) => { const d = Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]); L.push(a, b, d, s); };
-      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (j + 1 < H) link(k, k + W, 1); if (i + 1 < W) link(k, k + 1, .8); if (i + 2 < W) link(k, k + 2, .3); if (i + 8 < W && j > 2) link(k, k + 8, .06); if (i + 1 < W && j + 1 < H) link(k, k + W + 1, .3); }
-      this.c.push({ p, o: p.slice(), h: p.slice(), L: new Float32Array(L), seed: a * 3 + s }); }
-    this.count = N * 4; this.buf = new ArrayBuffer(this.count * 20); this.f = new Float32Array(this.buf); this.b = new Int8Array(this.buf); this.active = 1; const idx = []; for (let c = 0; c < 4; c++) for (let j = 0; j + 1 < H; j++) for (let i = 0; i + 1 < W; i++) { const k = c * N + j * W + i; idx.push(k, k + W, k + 1, k + 1, k + W, k + W + 1); } this.idx = new Uint32Array(idx); this.write();
+    this.c = []; let row = 0; const add = (W, H, mat, P, stiff, seed) => { const N = W * H, p = new Float32Array(N * 3); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) p.set(P(i / (W - 1), j / (H - 1)), (j * W + i) * 3); const L = []; const link = (a, b, s) => L.push(a, b, Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]), s);
+      for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i; if (j + 1 < H) link(k, k + W, 1); if (i + 1 < W) link(k, k + 1, 1); if (i + 1 < W && j + 1 < H) { link(k, k + W + 1, .45); link(k + 1, k + W, .45); } if (i + 2 < W) link(k, k + 2, stiff); if (j + 2 < H) link(k, k + 2 * W, stiff); }
+      this.c.push({ W, H, N, mat, row, p, o: p.slice(), h: p.slice(), v: 0, L: new Float32Array(L), seed, gone: false }); row += H; };
+    let n = 0; for (const [a, b] of WINDOWS) for (const s of [0, 1]) { const w0 = .40, z0 = s ? b + .27 - w0 : a - .27, top = WY[1] + .19, len = top - .015; add(CW, CH, 10, (u, t) => [-X + .13 + Math.sin(u * TAU * 4) * .05 * (.75 + t * .5), top - len * t, z0 + w0 / 2 + (u - .5) * w0 * (1 - .1 * Math.sin(t * Math.PI))], .12, n++); }
+    add(RW, RH, 6, (u, t) => [-1.95 + 3.9 * u, .015, -1.94 + 2.64 * t], .5, 9);
+    this.rows = row; this.width = RW; this.buf = new Float32Array(RW * row * 4); this.write();
   }
-  step(dt, t, w, mode, pow, rew) {
-    const h = Math.min(dt, 1 / 40), damp = rew ? .86 : mode ? .972 : .985;
-    for (const c of this.c) { const { p, o, L } = c; const m = (Math.floor(H * .55) * W + (W >> 1)) * 3; let ux = w[0] - p[m], uy = w[1] - p[m + 1], uz = w[2] - p[m + 2]; const ul = Math.hypot(ux, uy, uz) + .3; ux /= ul; uy /= ul; uz /= ul; // one pull direction per drape keeps its full width
-      for (let k = W; k < N; k++) { const q = k * 3; let ax = Math.sin(t * .9 + p[q + 1] * 1.3 + c.seed) * .10, ay = -9.8, az = Math.sin(t * .7 + p[q + 2] * 2 + c.seed) * .05; const dx = w[0] - p[q], dy = w[1] - p[q + 1], dz = w[2] - p[q + 2], r2 = dx * dx + dy * dy + dz * dz, r = Math.sqrt(r2) + .05;
-        const row = Math.floor(k / W), t0 = row / (H - 1), col = (k % W) / (W - 1) - .5; // a gale towards the well, not a rope: capped, spread across the width, with waves running down the cloth
-        const a = mode ? mode * Math.min(12.5, 30 * pow / (1 + ul * ul * .22)) * (.3 + .7 * t0) : 0, n = mode ? 0 : .9 / (1 + r2 * 2.5); ax += ux * a + dx / r * n; ay += uy * a * .75 + dy / r * n; az += uz * a * .6 + dz / r * n; ay += col * Math.abs(a) * 1.5 * t0; const lag = mode ? (1 - Math.abs(col) * 1.2) * Math.abs(a) * .35 * t0 : 0; ay -= lag;
-        if (mode) { const f = Math.sin(t * 7.5 - row * .42 + col * 2.6 + c.seed) * Math.abs(a) * .55, g = Math.sin(t * 11.3 - row * .7 - col * 5 + c.seed * 2) * Math.abs(a) * .2; ay += (f + g) * .9; az += f * .55; ax -= f * .3; }
-        for (let i = 0; i < 3; i++) { const x = p[q + i], v = (x - o[q + i]) * damp + [ax, ay, az][i] * h * h; o[q + i] = x; p[q + i] = x + Math.max(-.2, Math.min(.2, v)); if (rew) p[q + i] += (c.h[q + i] - p[q + i]) * .06; } }
-      for (let it = 0; it < 5; it++) for (let l = 0; l < L.length; l += 4) { const a = L[l] * 3, b = L[l + 1] * 3; let x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2]; const d = Math.sqrt(x * x + y * y + z * z) + 1e-6, e = (d - L[l + 2]) / d * .5 * L[l + 3]; x *= e; y *= e; z *= e; if (L[l] >= W) { p[a] += x; p[a + 1] += y; p[a + 2] += z; } else { x *= 2; y *= 2; z *= 2; } if (L[l + 1] >= W) { p[b] -= x; p[b + 1] -= y; p[b + 2] -= z; } }
-      for (let k = W; k < N; k++) { const q = k * 3; if (p[q] < -X + .035) p[q] = -X + .035; if (p[q + 1] < .012) p[q + 1] = .012; } }
+  step(dt, t, s) { // s: { well, wellV, axis, mode, pow, E, col, hole, burst, rew (−1 or progress), quiet }
+    const h = Math.min(dt, 1 / 40), w = s.well; if (h <= 0) return;
+    for (const c of this.c) { const { p, o, L, W, H, N } = c, rug = c.mat === 6, tOff = rug ? 4.7 : 7 + c.seed * .4;
+      if (s.rew >= 0) { const k = 1 - Math.exp(-h * (1.5 + 26 * Math.max(0, s.rew - .25))); for (let q = 0; q < N * 3; q++) { const x = p[q]; p[q] += (x - o[q]) * .8 * (1 - s.rew) + (c.h[q] - x) * k; o[q] = x; } c.gone = s.rew < (rug ? .16 : .42); c.free = 0; if (s.rew > .93) { p.set(c.h); o.set(c.h); } continue; }
+      if (s.quiet) { c.free = 0; if (rug) { p.set(c.h); o.set(c.h); continue; } }
+      const on = s.mode > 0; if (on && s.E > tOff) c.free = Math.min(1.01, (c.free || 0) + h / (rug ? .9 : .55)); const free = c.free || 0;
+      const m = (Math.floor(H * .5) * W + (W >> 1)) * 3; let cx = p[m] - w[0], cy = p[m + 1] - w[1], cz = p[m + 2] - w[2]; const A = s.axis, hh = cx * A[0] + cy * A[1] + cz * A[2]; const damp = Math.exp(-h * (rug ? .9 : on ? 1.5 : .8));
+      const R = (rug ? 2.47 : 2.44 + c.seed * .02) * (1 - .30 * s.col) - Math.max(0, s.E - 18 - c.seed) * .45 * s.col, ul = Math.hypot(cx, cy, cz) + .3; let ux = -cx / ul, uy = -cy / ul, uz = -cz / ul;
+      for (let k = 0; k < N; k++) { const i = k % W, j = (k - i) / W, q = k * 3, col = i / (W - 1) - .5, t0 = j / (H - 1); const pinned = rug ? free <= 0 || (on && free < 1 && Math.hypot(col, t0 - .5) * 1.4 < .9 - free) : j === 0 && (i / (W - 1)) >= free * 1.2 - .1; if (pinned) { if (!rug || free <= 0) { for (let a = 0; a < 3; a++) { p[q + a] = c.h[q + a]; o[q + a] = c.h[q + a]; } continue; } }
+        let ax = 0, ay = -9.8, az = 0; const rx = p[q] - w[0], ry = p[q + 1] - w[1], rz = p[q + 2] - w[2], r = Math.hypot(rx, ry, rz) + 1e-3;
+        if (on && free > .98) { // orbit: steer the velocity towards the ring, with ripples running through the cloth
+          const hv = rx * A[0] + ry * A[1] + rz * A[2]; let ex = rx - A[0] * hv, ey = ry - A[1] * hv, ez = rz - A[2] * hv; const rho = Math.hypot(ex, ey, ez) + 1e-3; ex /= rho; ey /= rho; ez /= rho; const tx = A[1] * ez - A[2] * ey, ty = A[2] * ex - A[0] * ez, tz = A[0] * ey - A[1] * ex, sp = 1.5 / Math.sqrt(Math.max(.25, R)) * (1 + .75 * s.col) * (1 + .05 * c.seed), pr = Math.max(-2.5, Math.min(2.5, (R + (rug ? 0 : 0) - rho) * 1.6)), ph = Math.max(-3.4, Math.min(3.4, hv * (rug ? 4 : 2.6))); const g = 6.5; const vx = (p[q] - o[q]) / h, vy = (p[q + 1] - o[q + 1]) / h, vz = (p[q + 2] - o[q + 2]) / h; ax = (tx * sp + ex * pr - A[0] * ph - vx) * g; ay = (ty * sp + ey * pr - A[1] * ph - vy) * g; az = (tz * sp + ez * pr - A[2] * ph - vz) * g;
+          const f = Math.sin(t * 3.1 - j * .55 + col * 4 + c.seed) * (rug ? 2.2 : 5) + Math.sin(t * 5.3 + i * .5 - j * .2) * 1.6; ax += A[0] * f; ay += A[1] * f; az += A[2] * f; if (r < .98 && s.col < .1) { const u = (1 - r) * 90; ax += rx / r * u; ay += ry / r * u; az += rz / r * u; } }
+        else if (rug) { if (on) { const u = Math.min(1, free * 1.6); ay = -9.8 + 17 * u * (.35 + Math.hypot(col, t0 - .5) * 1.5) + Math.sin(t * 6 + col * 9 + t0 * 5) * 6 * u; ax = rx * 1.5 * u; az = rz * 1.5 * u; } }
+        else { ax = Math.sin(t * .9 + p[q + 1] * 1.3 + c.seed) * .10; az = Math.sin(t * .7 + p[q + 2] * 2 + c.seed) * .05; const a = s.mode ? s.mode * Math.min(15, 26 * s.pow / (1 + ul * ul * .2)) * (.35 + .65 * t0) : 0;
+          if (a) { ax += ux * a; ay += uy * a * .8 + 2.5 * Math.abs(col) * Math.sign(col) * Math.abs(a) * .3 * t0; az += uz * a * .8; const f = (Math.sin(t * 6.5 - j * .62 + col * 3 + c.seed) * .34 + Math.sin(t * 10.7 - j * 1.05 - col * 6 + c.seed * 2) * .16) * Math.abs(a); ay += f * .9; az += f * .8; ax -= f * .25; } }
+        if (s.burst) { const e = s.burst * .75 / (1 + r * r * .2); o[q] -= rx / r * e * h; o[q + 1] -= (ry / r + .2) * e * h; o[q + 2] -= rz / r * e * h; }
+        for (let a = 0; a < 3; a++) { const x = p[q + a], v = Math.max(-.19, Math.min(.19, (x - o[q + a]) * damp + (a === 0 ? ax : a === 1 ? ay : az) * h * h)); o[q + a] = x; p[q + a] = x + v; } }
+      const pin = k => rug ? free <= 0 : k < W && (k / (W - 1)) >= free * 1.2 - .1;
+      for (let it = 0; it < 7; it++) for (let l = 0; l < L.length; l += 4) { const ka = L[l], kb = L[l + 1], a = ka * 3, b = kb * 3; let x = p[b] - p[a], y = p[b + 1] - p[a + 1], z = p[b + 2] - p[a + 2]; const d = Math.sqrt(x * x + y * y + z * z) + 1e-6, e = (d - L[l + 2]) / d * .5 * L[l + 3], pa = pin(ka), pb = pin(kb); if (pa && pb) continue; const fa = pa ? 0 : pb ? 2 : 1, fb = pb ? 0 : pa ? 2 : 1; x *= e; y *= e; z *= e; p[a] += x * fa; p[a + 1] += y * fa; p[a + 2] += z * fa; p[b] -= x * fb; p[b + 1] -= y * fb; p[b + 2] -= z * fb; }
+      if (!on || s.E < 9) for (let k = 0; k < N; k++) { const q = k * 3; if (!rug && p[q] < -X + .035) p[q] = -X + .035; if (p[q + 1] < .013) { p[q + 1] = .013; o[q] += (p[q] - o[q]) * .5; o[q + 2] += (p[q + 2] - o[q + 2]) * .5; } if (!on) { p[q] = Math.max(-X + .03, Math.min(X - .03, p[q])); p[q + 2] = Math.max(-2.75, Math.min(3, p[q + 2])); p[q + 1] = Math.min(3.36, p[q + 1]); } }
+      if (s.hole > .05 && Math.hypot(cx, cy, cz) < s.hole * 1.8) c.gone = true; }
     this.write();
   }
-  write() { const { f, b } = this; this.c.forEach((c, ci) => { const p = c.p; for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const k = j * W + i, a = (j * W + Math.max(0, i - 1)) * 3, d = (j * W + Math.min(W - 1, i + 1)) * 3, u = (Math.max(0, j - 1) * W + i) * 3, v = (Math.min(H - 1, j + 1) * W + i) * 3; const ex = p[d] - p[a], ey = p[d + 1] - p[a + 1], ez = p[d + 2] - p[a + 2], fx = p[v] - p[u], fy = p[v + 1] - p[u + 1], fz = p[v + 2] - p[u + 2]; let nx = fy * ez - fz * ey, ny = fz * ex - fx * ez, nz = fx * ey - fy * ex; const l = Math.hypot(nx, ny, nz) || 1; const o = ci * N + k; f[o * 5] = p[k * 3]; f[o * 5 + 1] = p[k * 3 + 1]; f[o * 5 + 2] = p[k * 3 + 2]; b[o * 20 + 12] = -nx / l * 127; b[o * 20 + 13] = -ny / l * 127; b[o * 20 + 14] = -nz / l * 127; b[o * 20 + 15] = 110; } }); }
+  write() { for (const c of this.c) for (let j = 0; j < c.H; j++) for (let i = 0; i < c.W; i++) { const d = ((c.row + j) * RW + i) * 4, q = (j * c.W + i) * 3; this.buf[d] = c.p[q]; this.buf[d + 1] = c.p[q + 1]; this.buf[d + 2] = c.p[q + 2]; } }
 }

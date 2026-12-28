@@ -18,7 +18,7 @@ export function buildSky() {
       float lit = clamp((a - b) * 3.2 + .52, 0., 1.);
       vec3 cl = mix(uSkyTop * .8 + uSkyHor * .28, uSunCol * .42 + uSkyHor * .75, lit);
       cl += uFlash * vec3(.9,1.,1.3) * .8;
-      c = mix(c, cl, dens * .85);
+      c = mix(c, cl, dens * .42);
       float s = max(dot(d, uSunDir), 0.);
       c += uSunCol * smoothstep(.99955, .9998, s) * 9. * (1. - dens) * (1. - uNight);
       vec2 g = d.xz / (1. + d.y) * 260.; float st = h21(floor(g));
@@ -28,12 +28,12 @@ export function buildSky() {
     side: THREE.BackSide, depthWrite: false,
   });
   const s = new THREE.Mesh(new THREE.IcosahedronGeometry(1000, 4), m);
-  s.frustumCulled = false; s.renderOrder = -1;
+  s.frustumCulled = false; s.renderOrder = 3; // after everything opaque: only the pixels nobody else wanted
   return s;
 }
 
 export function buildTerrain(w) {
-  const N = 500, warp = (u) => 232 * u + 640 * Math.sign(u) * Math.pow(Math.abs(u), 6.5);
+  const N = 700, warp = (u) => 215 * u + 560 * Math.sign(u) * Math.pow(Math.abs(u), 4.2);
   const pos = new Float32Array((N + 1) ** 2 * 3), nor = new Float32Array((N + 1) ** 2 * 3), idx = new Uint32Array(N * N * 6);
   const zc = -40;
   for (let j = 0, k = 0; j <= N; j++) for (let i = 0; i <= N; i++, k += 3) {
@@ -68,13 +68,12 @@ export function buildTerrain(w) {
     uPlz: { value: w.villages.map((v) => new THREE.Vector4(v.plaza.x, v.plaza.z, v.plaza.r, 0)) },
     uQry: { value: w.villages.map((v) => new THREE.Vector4(v.quarry[0], v.quarry[1], 7, 0)) },
     uScorch: { value: Array.from({ length: 24 }, () => new THREE.Vector4(0, 0, 0, 0)) },
-    uGod: { value: new THREE.Vector4() },
   };
   const m = material({
     uniforms: uni,
     vert: `out vec3 vW; out vec3 vN; void main(){ vW = position; vN = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
     frag: `in vec3 vW; in vec3 vN;
-    uniform sampler2D uField, uFieldN, uWear; uniform vec4 uVil[3], uPlz[3], uQry[3], uScorch[24], uGod;
+    uniform sampler2D uField, uFieldN, uWear; uniform vec4 uVil[3], uPlz[3], uQry[3], uScorch[24]; uniform vec4 uTrail; uniform vec2 uTrailT;
     void main(){
       vec3 N = normalize(vN); vec2 p = vW.xz; float dist = length(uCam - vW);
       float n1 = fbm(p * .035), n2 = vn(p * .55), n3 = vn(p * 3.1), n4 = vn(p * 9.);
@@ -118,13 +117,20 @@ export function buildTerrain(w) {
         c = mix(c, paveC * (.8 + .4 * n3), pave * .8);
       }
       float slope = 1. - N.y;
-      vec3 rock = mix(vec3(.105,.098,.085), vec3(.255,.225,.180), fbm(vec2(vW.x * .075 + vW.z * .055, vW.y * .16 + n1 * 3.))) * (.8 + .4 * n2);
+      // Rock is carved by solid noise, so that cliffs do not smear.
+      float alp = smoothstep(9., 34., vW.y + slope * 26.); vec3 rock = vec3(.2);
+      if (alp > 0.) {
+        #define RK(q) (texture(uN3, (q) * vec3(.0052, .0075, .0052)).r * 1.5 + texture(uN3, (q) * vec3(.019, .03, .019)).r * .62 + texture(uN3, (q) * .071).g * .10)
+        float e = 1.0 + dist * .003, r0 = RK(vW); vec3 g = vec3(RK(vW + vec3(e, 0., 0.)), RK(vW + vec3(0., e, 0.)), RK(vW + vec3(0., 0., e))) - r0;
+        N = normalize(N - (g - N * dot(g, N)) * alp * 6.5 / e * (1. + dist * .0016));
+        float strata = .5 + .5 * sin(vW.y * .62 + r0 * 9. + vW.x * .03); rock = mix(vec3(.085,.080,.080), vec3(.215,.192,.168), clamp(r0 * .34 + strata * .20 + .02, 0., 1.)); }
       float hi = smoothstep(26., 62., vW.y + (n1 - .5) * 34.);
       vec3 forest = vec3(.052,.072,.032) * (.6 + .9 * vn(p * .35));
       float fr = smoothstep(.40, .60, fbm(p * .021 + 9.)) * smoothstep(115., 165., length(p * vec2(1., .9))) * (1. - hi);
       c = mix(c, forest, fr * .9);
       c = mix(c, rock, clamp(smoothstep(.10, .30, slope) * smoothstep(5., 24., vW.y) + hi * .75, 0., 1.));
-      c = mix(c, vec3(.80,.83,.88), smoothstep(66., 92., vW.y + (n1 - .5) * 44. + N.y * 12.));
+      // Snow lies in the gullies and on the ledges, and thins out downhill.
+      float led = normalize(vN).y + (texture(uN3, vW * vec3(.0045, .002, .0045)).r - .5) * .22 + (N.y - normalize(vN).y) * .30; c = mix(c, vec3(.70,.76,.86), smoothstep(.60, .76, led + (vW.y - 100.) * .0030) * smoothstep(58., 118., vW.y + (n1 - .5) * 40.));
       float wet = smoothstep(1.15, .35, vW.y);
       c = mix(c, vec3(.17,.13,.085) * (.75 + .5 * n3), wet * .92);
       for (int i = 0; i < 24; i++) { if (uScorch[i].w <= 0.) continue;
@@ -132,23 +138,24 @@ export function buildTerrain(w) {
         float ray = vn(vec2(an * 5. + float(i) * 9., 1.)) * 3.4;
         float b = smoothstep(2.6 + ray, .7, d) * uScorch[i].w; c = mix(c, vec3(.018,.015,.014), b * .93);
         c += vec3(1.6,.32,.05) * smoothstep(1.7, .2, d) * uScorch[i].z * (.4 + .9 * n4); }
+      // The furrow of something that did not ask.
+      if (uTrailT.y > .5) { vec2 ab = uTrail.zw - uTrail.xy; float L = length(ab), h = dot(p - uTrail.xy, ab) / (L * L); vec2 pr = uTrail.xy + ab * clamp(h, 0., uTrailT.x); float d = length(p - pr) + (n3 - .5) * 1.5 + (vn(p * 1.4) - .5) * .9; float in2 = smoothstep(2.5, 1.5, d), lip = smoothstep(1.1, .3, abs(d - 2.75)); c = mix(c, mix(vec3(.040,.026,.018), vec3(.095,.062,.040), vn(p * 3.1) * .7 + n4 * .4), in2 * .92); c = mix(c, vec3(.17,.115,.075) * (.7 + .6 * vn(p * 2.3)), lip * .75); N = normalize(N + vec3(ab.y, 0., -ab.x) / L * sign(dot(p - pr, vec2(ab.y, -ab.x))) * (lip - in2 * .7) * .8); }
       vec3 col = shade(c, N, vW, 0., 1.);
       oCol = vec4(fog(col, vW), 1.);
     }`,
   });
   const mesh = castShadow(new THREE.Mesh(g, m));
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = false; mesh.renderOrder = 2;
   return { mesh, uni };
 }
 
 export function buildWater() {
-  const pos = [], idx = [];
-  const A = 220, z0 = 205, dz = 3;
-  for (let i = 0; i <= A; i++) { const z = z0 - i * dz, x = riverX(z), h = riverHalf(z) + 5; pos.push(x - h, 0.42, z, x + h, 0.42, z); if (i < A) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
+  const pos = [], idx = [], C = 34, z0 = 205, rows = 560;
+  for (let i = 0, z = z0; i <= rows; i++) { z = i < 440 ? z0 - i * 0.7 : z0 - 308 - (i - 440) * 3; const x = riverX(z), h = riverHalf(z) + 5; for (let j = 0; j <= C; j++) { pos.push(x - h + (2 * h * j) / C, 0.42, z); if (i < rows && j < C) { const a = i * (C + 1) + j; idx.push(a, a + 1, a + C + 1, a + 1, a + C + 2, a + C + 1); } } }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx);
   const m = material({
-    vert: `out vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`,
+    vert: `out vec3 vW; void main(){ vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
     frag: `in vec3 vW;
     float riverX(float z){ return 4. + 15.*sin(z*.024+.4) + 5.*sin(z*.061+2.); }
     float wave(vec2 p){ return vn(p*vec2(1.5,.55) + vec2(0.,-uTime*.75)) * .6 + vn(p*vec2(3.7,1.6) + vec2(uTime*.35,-uTime*1.15)) * .4; }
@@ -167,7 +174,7 @@ export function buildWater() {
       c += uSunCol * min(pow(max(dot(R, uSunDir), 0.), 260.) * 14., .9 + 5. * smoothstep(.62, .80, vn(p * 4.3 + vec2(0., -uTime * 1.6)))) * sh * .55;
       vec3 ll = localLight(vW, vec3(0,1,0), 1.); c += ll * (smoothstep(.40, .85, a) * .30 + .04);
       float foam = smoothstep(.17, .02, dep + (a - .5) * .22); c = mix(c, vec3(.75,.77,.74) * (uSunCol * .5 * sh + uAmbUp), foam * .42);
-      c += uFlash * .3;
+      c += uFlash * .3 + aimMark(body, vW, 1.);
       oCol = vec4(fog(c, vW), 1.);
     }`,
     side: THREE.DoubleSide,
@@ -320,11 +327,11 @@ export function buildCrops(w) {
   g.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A), 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(B), 4)); g.instanceCount = n;
   const uGod = { value: new THREE.Vector4() };
   const m = material({
-    uniforms: { uGod },
-    vert: `in float aT; in vec4 iA, iB; uniform float uTime; uniform vec4 uGod; out vec3 vW; out vec3 vK;
+    uniforms: { uBend: uGod },
+    vert: `in float aT; in vec4 iA, iB; uniform float uTime; uniform vec4 uBend; out vec3 vW; out vec3 vK;
     void main(){ float c = cos(iB.x), s = sin(iB.x); vec3 p = position * vec3(1.15, 1., 1.15) * vec3(iA.w, iA.w * (iB.y < .5 ? 1.05 : 1.), iA.w); p.xz = mat2(c, s, -s, c) * p.xz;
       float g = sin(iA.x * .16 + uTime * 1.5) * sin(iA.z * .12 - uTime * .9); p.x += aT * iA.w * (.14 * g + .05); 
-      vec2 d = iA.xz - uGod.xy; float l = length(d); float pr = exp(-l * l * .035) * uGod.z; p.xz += d / (l + .2) * pr * aT * .75 * iA.w; p.y *= 1. - pr * .45;
+      vec2 d = iA.xz - uBend.xy; float l = length(d); float pr = exp(-l * l * .035) * uBend.z; p.xz += d / (l + .2) * pr * aT * .75 * iA.w; p.y *= 1. - pr * .45;
       vW = p + iA.xyz; vK = vec3(aT, iB.y, iB.z); gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
     frag: `in vec3 vW; in vec3 vK;
     void main(){ vec3 lo, hi; if (vK.y < .5) { lo = vec3(.18,.11,.034); hi = vec3(.62,.41,.135); } else if (vK.y < 2.5) { lo = vec3(.05,.08,.02); hi = vec3(.20,.31,.07); } else if (vK.y < 3.5) { lo = vec3(.36,.26,.10); hi = vec3(.62,.48,.22); } else if (vK.y < 4.5) { lo = vec3(.050,.062,.022); hi = vec3(.21,.195,.075); } else { lo = vec3(.07,.09,.03); hi = vec3(.24,.21,.085); }

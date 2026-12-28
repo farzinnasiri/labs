@@ -39,8 +39,9 @@ function figure(hi) {
 
 const CLOTH = [[0.36, 0.25, 0.15], [0.44, 0.34, 0.22], [0.27, 0.22, 0.17], [0.33, 0.17, 0.11], [0.22, 0.24, 0.20], [0.46, 0.40, 0.30]];
 // Dyed cloth, bare heads, visible faces. Never white robes.
-const CREED = [[0.02, 0.36, 0.40], [0.86, 0.33, 0.04], [0.30, 0.08, 0.42]];
+const CREED = [[0.02, 0.36, 0.40], [0.86, 0.33, 0.04], [0.30, 0.08, 0.42], [0.62, 0.035, 0.09]];
 
+const FLOCK = [[0.10, 0.46, 0.50], [0.86, 0.27, 0.025], [0.34, 0.08, 0.52]];
 export class People {
   constructor(sim) {
     const n = (this.n = sim.n);
@@ -48,7 +49,7 @@ export class People {
     this.A = inst(n, 4); this.B = inst(n, 4); this.C = inst(n, 4); this.D = inst(n, 4); this.E = inst(n, 4); this.F = inst(n, 4);
     ['A', 'B', 'C', 'D', 'E', 'F'].forEach((k) => { g.setAttribute('i' + k, this[k]); gh.setAttribute('i' + k, this[k]); });
     this.k = new Float32Array(n * 6); // smoothed joints: armL, armR, splay, lean, crouch, stride
-    this.ph = new Float32Array(n); this.col = new Float32Array(n * 3); this.torch = new Float32Array(n); this.f = new Float32Array(n * 7); this.vis = new Float32Array(n).fill(1); // joy, fear, anger, elbow, wonder, head yaw, head pitch
+    this.ph = new Float32Array(n); this.col = new Float32Array(n * 3); this.torch = new Float32Array(n); this.f = new Float32Array(n * 7); this.vis = new Float32Array(n).fill(1); this.last = new Float32Array(n); // joy, fear, anger, elbow, wonder, head yaw, head pitch
     this.px = new Float32Array(n); this.py = new Float32Array(n); this.pz = new Float32Array(n);
     for (let i = 0; i < n; i++) { const c = CLOTH[(sim.sense[i] * 997 | 0) % 6]; for (let q = 0; q < 3; q++) this.col[i * 3 + q] = c[q]; }
     const m = material({
@@ -68,7 +69,7 @@ export class People {
         }
         if (P == 8.) { p.xz = vec2(.262, 0.) + (p.xz - vec2(.262, 0.)) * (1. + .3 * sin(uTime * 17. + iE.x * 60.)); p.y -= .1 * sin(uTime * 23. + iE.x * 90.) * step(p.y, 0.); }
         bool rArm = P == 3. || P == 7. || P == 8. || P == 17., lArm = P == 2.;
-        if (rArm || lArm) { float sx = rArm ? 1. : -1.; vec3 pv = vec3(sx * .235, 1.36, 0.); { float e = iF.w * (P > 6.5 ? 1. : smoothstep(1.16, 1.02, p.y)); vec3 eb = vec3(sx * .262, 1.1, 0.); p -= eb; mat2 em = R(-e); p.yz = em * p.yz; n.yz = em * n.yz; p += eb; } p -= pv; mat2 z = R(sx * iB.z); p.xy = z * p.xy; n.xy = z * n.xy; mat2 x = R(-(rArm ? iB.y : iB.x)); p.yz = x * p.yz; n.yz = x * n.yz; p += pv; }
+        if (rArm || lArm) { float sx = rArm ? 1. : -1.; vec3 pv = vec3(sx * .235, 1.36, 0.); { float e = iF.w * (P > 6.5 ? 1. : smoothstep(1.16, 1.02, p.y)); vec3 eb = vec3(sx * .262, 1.1, 0.); p -= eb; mat2 em = R(-e); p.yz = em * p.yz; n.yz = em * n.yz; p += eb; } p -= pv; mat2 z = R(iB.z < -.9 ? (rArm ? -iB.z : -.12) : sx * iB.z); p.xy = z * p.xy; n.xy = z * n.xy; mat2 x = R(-(rArm ? iB.y : iB.x)); p.yz = x * p.yz; n.yz = x * n.yz; p += pv; }
         if (P == 4. || P == 5.) { float a = P == 4. ? iC.y : -iC.y; float kn = max(a, 0.) * 1.15 * smoothstep(.48, .36, p.y); p.y -= .43; mat2 kr = R(kn); p.yz = kr * p.yz; n.yz = kr * n.yz; p.y += .43; p.y -= .82; mat2 x = R(a); p.yz = x * p.yz; n.yz = x * n.yz; p.y += .82; p.z += iC.x * .22 * (1. - p.y); p.y = mix(p.y, p.y * .36, iC.x); }
         else { if (P == 1. || P == 6. || P == 10. || P > 11.5 && P < 16.5) { float l = clamp(iB.w, -.5, .5) * -.6 + iE.w; p.y -= 1.45; p *= 1.2; mat2 h = R(l); p.yz = h * p.yz; n.yz = h * n.yz; mat2 yw = R(-iE.z); p.xz = yw * p.xz; n.xz = yw * n.xz; p.y += 1.45; }
           p.y -= .8; mat2 x = R(iB.w); p.yz = x * p.yz; n.yz = x * n.yz; p.y += .8 - iC.x * .5; }
@@ -85,7 +86,7 @@ export class People {
         else if (P == 4. || P == 5.) c = vec3(.13,.09,.06);
         else if (P == 6.) c = mix(vec3(.045,.03,.02), vec3(.30,.17,.07), fract(s * 13.));
         else if (P == 7.) c = vec3(.12,.07,.04);
-        else if (P == 8.) { c = vec3(0.); float q = clamp((.2 - vL.y) / .44, 0., 1.), far = smoothstep(25., 90., length(uCam - vW)); em = mix(mix(vec3(3.2,1.7,.55), vec3(2.0,.42,.05), smoothstep(.25, 1., q)), vec3(6.5,2.2,.42), far); }
+        else if (P == 8.) { c = vec3(0.); float q = clamp((.2 - vL.y) / .44, 0., 1.), far = smoothstep(25., 90., length(uCam - vW)); vec3 fc = vE.y < .5 ? vec3(5.4,3.8,1.9) : vE.y < 1.5 ? vec3(6.8,1.9,.26) : vE.y < 2.5 ? vec3(2.7,1.7,6.4) : vec3(6.4,2.8,.75); em = mix(mix(fc * .5 + vec3(.3,.4,.1), fc * vec3(.32,.2,.14), smoothstep(.25, 1., q)), fc, far); }
         else if (P == 9.) c = vec3(.72,.69,.62);
         else if (P == 10.) c = vec3(.70,.53,.24);
         else if (P == 17.) { vec3 l = (vL - vec3(.262,.6,.02)) / .27; c = crust(l, -l.y, vn(vL.xz * 23.)); }
@@ -104,8 +105,8 @@ export class People {
   update(sim, time, dt, al, night, hover, cull) {
     let m = 0; const near = cull.dist < 62, grow = 1.16 + 0.24 * clamp((cull.dist - 60) / 75, 0, 1), fr = cull.follow, fx = fr >= 0 ? sim.x[fr] - cull.cx : 0, fz = fr >= 0 ? sim.z[fr] - cull.cz : 0, fl2 = fx * fx + fz * fz || 1; if (this.mesh.geometry !== this.geos[+near]) this.mesh.geometry = this.geos[+near];
     const { A, B, C, D, E, F, k, ph, col } = this, ef = F.array, ex = this.f, a = A.array, b = B.array, c = C.array, d = D.array, e = E.array;
-    const f = Math.min(1, dt * 9), cf = Math.min(1, dt * 0.8), sin = Math.sin, TG = [0, 0, 0, 0, 0, 0];
-    this.torches = this.torches || new Float32Array(this.n * 4); let nt = 0;
+    const f = Math.min(1, dt * 9), cf = Math.min(1, dt * 0.8), cs = Math.min(1, dt * 3), sin = Math.sin, TG = [0, 0, 0, 0, 0, 0];
+    this.torches = this.torches || new Float32Array(this.n * 4); this.tc = this.tc || new Uint8Array(this.n); let nt = 0;
     for (let i = 0; i < this.n; i++) {
       const st = sim.state[i], ps = sim.pose[i], sn = sim.sense[i], rite = st === S.RITE;
       let x = this.px[i] + (sim.x[i] - this.px[i]) * al, y = this.py[i] + (sim.y[i] - this.py[i]) * al, z = this.pz[i] + (sim.z[i] - this.pz[i]) * al;
@@ -114,49 +115,54 @@ export class People {
       if (near && (Math.abs(x - cull.x) > cull.dist * 1.35 + 9 || z > cull.z + cull.dist * 0.95 + 4 || z < cull.z - cull.dist * 2.4 - 30) && i !== sim.god.held) continue;
       // Whoever stands between you and the one you are watching thins to nothing.
       let show = 1;
-      if (near && i !== fr && i !== sim.god.held) {
+      if (near && i !== fr && i !== sim.star && i !== sim.god.held) {
         const rx = x - cull.cx, rz = z - cull.cz; if (rx * rx + rz * rz < cull.clear) show = 0;
         else if (fr >= 0) { const u = (rx * fx + rz * fz) / fl2; if (u > 0 && u < 0.97 && Math.abs(rx * fz - rz * fx) / Math.sqrt(fl2) < 1.05) show = 0; }
       }
       this.vis[i] += (show - this.vis[i]) * Math.min(1, dt * 14); if (this.vis[i] < 0.55) continue;
       // In a rite the whole square moves as one wave; on their own, people are out of step.
-      const t = rite ? time - (Math.hypot(x - sim.v[sim.vil[i]].x, z - sim.v[sim.vil[i]].z)) * 0.055 : time + sn * 40;
-      let al_ = 0.08, ar = 0.08, el = 0.18, sp = 0.12, le = 0, cr = 0, sw = 0, tum = 0, hop = 0, spin = 0;
+      const t = rite ? time - (Math.hypot(x - sim.v[sim.vil[i]].x, z - sim.v[sim.vil[i]].z)) * 0.055 : st === S.CAST && sim.riteW[i] > 0.5 ? time + sn * 0.22 : time + sn * 40; // believers keep time with each other
+      let al_ = 0.08, ar = 0.08, el = 0.18, sp = 0.12, le = 0, cr = 0, sw = 0, tum = 0, hop = 0, spin = 0, wave = 0;
       if (ps === P.WALK || ps === P.RUN || ps === P.CARRY) {
         let v = sim.speed[i]; if (rite) { v = 4.5; hop = Math.abs(sin(t * 9)) * 0.16; ph[i] = t * 9; } else ph[i] += dt * v * 2.35 / sim.size[i];
         const w = sin(ph[i]) * Math.min(1, v * 0.26 + 0.12); sw = w * 0.75; al_ = -w * 0.8; ar = w * 0.8; le = v > 3.4 ? 0.3 : 0.05; el = v > 3.4 ? 1.5 : 0.4; if (!rite) hop = Math.abs(sin(ph[i])) * 0.05 * Math.min(2, v * 0.4);
-        if (ps === P.RUN && sim.fear[i] > 0.4 && st !== S.RIOT && st !== S.SLOT && st !== S.FEUD) { al_ = 2.7 + w * 0.4; ar = 2.7 - w * 0.4; sp = 0.4; el = 0.3; } else if (ps === P.RUN && st === S.RIOT) { ar = 2.9 + w * 0.5; el = 0.8; le = 0.42; }
+        if (ps === P.RUN && sim.fear[i] > 0.4 && st !== S.RIOT && st !== S.SLOT && st !== S.FEUD && st !== S.SWARM) { al_ = 2.7 + w * 0.4; ar = 2.7 - w * 0.4; sp = 0.4; el = 0.3; } else if (ps === P.RUN && st === S.RIOT) { ar = 2.9 + w * 0.5; el = 0.8; le = 0.42; }
         if (ps === P.CARRY) { al_ = ar = 0.85; el = 0.9; le = -0.12; }
-      } else if (ps === P.HOE) { const q = sin(t * 3.1); al_ = ar = 1.5 + q * 0.95; le = 0.38 - q * 0.34; sw = 0.2; } else if (ps === P.GAZE) { le = -0.2; const q = sin(t * 0.9); if (sn > 0.62) { ar = 1.95 + sin(t * 2) * 0.12; el = 0; sp = 0.05; sw = 0.22; } else if (sn > 0.42) { al_ = 1.95; el = 1.75; sp = -0.2; le = 0.02; } else if (sn > 0.26) { al_ = ar = 0.6; el = 2.2; sp = -0.3; } else { le = 0.24 + q * 0.1; al_ = ar = -0.35; el = 0.5; hop = Math.max(0, q) * 0.09; } } else if (ps === P.ARMS) { const q = sin(t * 2.2); al_ = ar = 2.75 + q * 0.2; sp = 0.42 + q * 0.16; le = -0.14; hop = Math.max(0, q) * 0.1; } else if (ps === P.BOW) { const q = 0.5 + 0.5 * sin(t * 1.5), u = q * q * (3 - 2 * q); cr = 1; le = 0.1 + u * 1.25; al_ = ar = 2.7 - u * 0.2; sp = 0.2; } else if (ps === P.PRONE) { cr = 1; le = 1.42; al_ = ar = 2.9; } else if (ps === P.DANCE) { al_ = 2.3 + sin(t * 6) * 0.5; ar = 2.3 - sin(t * 6) * 0.5; sp = 0.6; hop = Math.abs(sin(t * 6)) * 0.28; sw = sin(t * 6) * 0.5; spin = rite ? t * 2.6 : t * 2.2; } else if (ps === P.COWER) { cr = 0.85; le = 0.7 + sin(t * 26) * 0.03; al_ = ar = 2.1; el = 1.5; sp = -0.35; } else if (ps === P.THROW) { const q = (t * 0.9) % 1; ar = q < 0.6 ? 3.6 * (q / 0.6) : 3.6 * (1 - (q - 0.6) / 0.4); al_ = 1.3; el = q < 0.6 ? 1.1 : 0.1; le = q < 0.6 ? -0.28 : 0.5; sw = q < 0.6 ? 0.5 : -0.45; } else if (ps === P.RAGE) { const q = sin(t * 7.5), w = sin(t * 7.5 + 1.2); ar = 2.45 + q * 0.5; al_ = sn > 0.75 ? 2.45 - w * 0.5 : 1.0 + w * 0.5; el = 1.15 - q * 0.55; sp = 0.3; le = 0.24 + 0.14 * w; hop = Math.max(0, q) * 0.24; sw = 0.38 * Math.sign(w); } else if (ps === P.HEAVE) { const q = 0.5 + 0.5 * sin(sim.time * 3.3); le = 0.34 + q * 0.34; al_ = 0.75; ar = 0.95; el = 2.15; sp = -0.12; sw = 0.62 * Math.sign(sin(sim.time * 1.65 + sn)); cr = 0.1 + q * 0.12; } else if (ps === P.BLOCK) { al_ = ar = 0.25; sp = 1.42 + sin(t * 5) * 0.05; el = 0.1; le = 0.06; sw = 0.25; } else if (ps === P.HELD) { al_ = 2.5 + sin(t * 13) * 0.5; ar = 2.5 + sin(t * 11 + 1) * 0.5; sp = 0.6; sw = sin(t * 12) * 0.75; spin = sin(t * 1.3) * 0.6; } else if (ps === P.TUMBLE) { al_ = 2.4; ar = 2; sp = 0.9; sw = 0.7; tum = time * 8 + sn * 6; } else if (ps === P.DEAD) { tum = -1.5; al_ = 0.7; ar = 0.3; sp = 0.7; } else if (ps === P.CHAT) { ar = 0.45 + sin(t * 3.7) * 0.35; el = 1.1 + sin(t * 2.9) * 0.5; al_ = 0.2 + Math.max(0, sin(t * 2.3)) * 0.4; le = sin(t * 1.9) * 0.05; } else if (ps === P.MOURN) { cr = 1; le = 0.5 + sin(t * 1.4) * 0.14; al_ = ar = 1.0; el = 2.2; sp = -0.3; } else if (ps === P.PICK) { const q = 0.5 + 0.5 * sin(t * 4.5); le = 0.4 + q * 0.95; cr = 0.3; al_ = ar = 1.0 + q * 0.4; } else if (ps === P.FREEZE) { al_ = ar = 0; sp = 0.02; le = -0.1; }
+      } else if (ps === P.HOE) { const q = sin(t * 3.1); al_ = ar = 1.5 + q * 0.95; le = 0.38 - q * 0.34; sw = 0.2; } else if (ps === P.GAZE) { le = -0.2; const q = sin(t * 0.9); if (sn > 0.62) { ar = 1.95 + sin(t * 2) * 0.12; el = 0; sp = 0.05; sw = 0.22; } else if (sn > 0.42) { al_ = 1.95; el = 1.75; sp = -0.2; le = 0.02; } else if (sn > 0.26) { al_ = ar = 0.6; el = 2.2; sp = -0.3; } else { le = 0.24 + q * 0.1; al_ = ar = -0.35; el = 0.5; hop = Math.max(0, q) * 0.09; } } else if (ps === P.ARMS) { const q = sin(t * 2.2); al_ = ar = 2.75 + q * 0.2; sp = 0.42 + q * 0.16; le = -0.14; hop = Math.max(0, q) * 0.1; } else if (ps === P.BOW) { const q = 0.5 + 0.5 * sin(t * 1.5), u = q * q * (3 - 2 * q); cr = 1; le = 0.1 + u * 1.25; al_ = ar = 2.7 - u * 0.2; sp = 0.2; } else if (ps === P.PRONE) { cr = 1; le = 1.42; al_ = ar = 2.9; } else if (ps === P.DANCE) { al_ = 2.3 + sin(t * 6) * 0.5; ar = 2.3 - sin(t * 6) * 0.5; sp = 0.6; hop = Math.abs(sin(t * 6)) * 0.28; sw = sin(t * 6) * 0.5; spin = rite ? t * 2.6 : t * 2.2; } else if (ps === P.COWER) { cr = 0.85; le = 0.7 + sin(t * 26) * 0.03; al_ = ar = 2.1; el = 1.5; sp = -0.35; } else if (ps === P.THROW) { const q = (t * 0.9) % 1; ar = q < 0.6 ? 3.6 * (q / 0.6) : 3.6 * (1 - (q - 0.6) / 0.4); al_ = 1.3; el = q < 0.6 ? 1.1 : 0.1; le = q < 0.6 ? -0.28 : 0.5; sw = q < 0.6 ? 0.5 : -0.45; } else if (ps === P.RAGE) { const q = sin(t * 7.5), w = sin(t * 7.5 + 1.2); ar = 2.45 + q * 0.5; al_ = sn > 0.75 ? 2.45 - w * 0.5 : 1.0 + w * 0.5; el = 1.15 - q * 0.55; sp = 0.3; le = 0.24 + 0.14 * w; hop = Math.max(0, q) * 0.24; sw = 0.38 * Math.sign(w); } else if (ps === P.HEAVE) { const q = 0.5 + 0.5 * sin(sim.time * 3.3); le = 0.34 + q * 0.34; al_ = 0.75; ar = 0.95; el = 2.15; sp = -0.12; sw = 0.62 * Math.sign(sin(sim.time * 1.65 + sn)); cr = 0.1 + q * 0.12; } else if (ps === P.BLOCK) { al_ = ar = 0.25; sp = 1.42 + sin(t * 5) * 0.05; el = 0.1; le = 0.06; sw = 0.25; } else if (ps === P.HOP) { const q = Math.abs(sin(t * 3.9)); hop = q * 1.05; cr = 0.45 * Math.max(0, 0.35 - q) / 0.35; al_ = ar = 0; sp = 0.06; el = 0; sw = 0; } else if (ps === P.SQUAT) { const q = (t * 0.55) % 1, u = 1 - 0.55 * (q < 0.24 ? sin(q / 0.24 * 3.1416) : 0); cr = 1.4 * u; // down there most of the time
+         al_ = ar = 2.5; el = 1.9; sp = 0.55; le = 0.08 * u; } else if (ps === P.FLAP) { const q = sin(t * 7.5); al_ = ar = 0; sp = 1.4 + q * 1.1; el = 0; hop = Math.max(0, sin(t * 7.5 - 1.3)) * 0.2; sw = 0.2; } else if (ps === P.SPIN) { al_ = ar = 0; sp = 1.5; el = 0; spin = t * 5.2; sw = 0.25; hop = Math.abs(sin(t * 5.2)) * 0.06; } else if (ps === P.WAVE) { ar = 0; sp = 2.55 + sin(t * 7) * 0.42; el = 0; al_ = 0; wave = 1; le = -0.05; } else if (ps === P.SHRUG) { const q = 0.5 + 0.5 * sin(t * 3.4); al_ = ar = 0.55 + q * 0.25; el = 1.35; sp = 0.75 + q * 0.2; hop = q * 0.04; le = -0.06; } else if (ps === P.TELL) { al_ = 2.2 + sin(t * 4.3) * 0.7; ar = 2.0 + sin(t * 5.1 + 1) * 0.8; sp = 0.75 + 0.35 * sin(t * 3.1); el = 0.3; le = 0.12 * sin(t * 2.3); hop = Math.max(0, sin(t * 4.3)) * 0.13; } else if (ps === P.HELD) { al_ = 2.5 + sin(t * 13) * 0.5; ar = 2.5 + sin(t * 11 + 1) * 0.5; sp = 0.6; sw = sin(t * 12) * 0.75; spin = sin(t * 1.3) * 0.6; } else if (ps === P.TUMBLE) { al_ = 2.4; ar = 2; sp = 0.9; sw = 0.7; tum = time * 8 + sn * 6; } else if (ps === P.DEAD) { tum = -1.5; al_ = 0.7; ar = 0.3; sp = 0.7; } else if (ps === P.CHAT) { ar = 0.45 + sin(t * 3.7) * 0.35; el = 1.1 + sin(t * 2.9) * 0.5; al_ = 0.2 + Math.max(0, sin(t * 2.3)) * 0.4; le = sin(t * 1.9) * 0.05; } else if (ps === P.MOURN) { cr = 1; le = 0.5 + sin(t * 1.4) * 0.14; al_ = ar = 1.0; el = 2.2; sp = -0.3; } else if (ps === P.PICK) { const q = 0.5 + 0.5 * sin(t * 4.5); le = 0.4 + q * 0.95; cr = 0.3; al_ = ar = 1.0 + q * 0.4; } else if (ps === P.FREEZE) { al_ = ar = 0; sp = 0.02; le = -0.1; }
       const mob = st === S.RIOT && (sn > 0.84 || sim.role[i] === 9);
-      const lit = mob ? 1 : night > 0.12 && (st === S.SLOT || st === S.RITE) && sim.ink[i] !== 1 ? 1 : night > 0.45 && (sn < 0.1 || sim.prophet[i]) && st !== S.HELD ? 1 : 0;
+      const lit = mob ? 1 : st === S.SWARM ? (sim.ink[i] !== 1 ? 1 : 0) : night > 0.12 && (st === S.SLOT || st === S.RITE) && sim.ink[i] !== 1 ? 1 : night > 0.45 && (sn < 0.1 || sim.prophet[i]) && st !== S.HELD ? 1 : 0;
+      // The blast wave puts the lights out as it passes. They come back one by one, from each other.
+      const bl = sim.blast; if (bl) { const bt = sim.time - bl.t, bd = Math.hypot(x - bl.x, z - bl.z); if (bt * 62 > bd && bt < 2.2 + bd * 0.012 + sn * 3.2 && bd < 120) { this.torch[i] = 0; if (bt * 62 < bd + 9 && st === S.SWARM) sim.jump[i] = sim.time - 0.05; } }
       this.torch[i] += (lit - this.torch[i]) * Math.min(1, dt * 3);
-      if (this.torch[i] > 0.5) { if (!mob) { ar = Math.max(ar, rite ? 2.95 + (ps === P.BOW ? -le * 0.8 : 0) : 2.1); el = rite ? 0 : 0.2; } else el = 0.25; }
+      if (this.torch[i] > 0.5) { if (!mob) { ar = Math.max(ar, rite || st === S.SWARM ? 2.95 + (ps === P.BOW ? -le * 0.8 : 0) : 2.1); el = rite || st === S.SWARM ? 0 : 0.2; } else el = 0.25; }
       const jt = (sim.time - sim.jump[i]) * 2.6; if (jt > 0 && jt < 1) { hop = 4 * jt * (1 - jt) * 1.05; al_ = ar = 2.6; el = 0.2; sp = 0.75; le = -0.15; }
-      TG[0] = al_; TG[1] = ar; TG[2] = sp; TG[3] = le; TG[4] = cr; TG[5] = sw;
-      const q = i * 6; for (let j = 0; j < 6; j++) k[q + j] += (TG[j] - k[q + j]) * (j === 5 ? 1 : f);
+      TG[0] = al_; TG[1] = ar; TG[2] = sp; if (!wave && k[i * 6 + 2] > 2.2 && sp < 1) k[i * 6 + 2] = sp; TG[3] = le; TG[4] = cr; TG[5] = sw;
+      const q = i * 6; for (let j = 0; j < 6; j++) k[q + j] += (TG[j] - k[q + j]) * (j === 5 ? 1 : ps >= P.HOP && ps !== P.SHRUG ? Math.min(1, dt * 24) : f);
       // The face, and where it is turned.
       const near2 = (cull.lx - x) ** 2 + (cull.lz - z) ** 2, angry = st === S.RIOT || st === S.THROW || st === S.FEUD, scared = st === S.FLEE || st === S.COWER || st === S.HELD && sim.love[i] < 0.4 || st === S.AIR || ps === P.BLOCK || jt > 0 && jt < 2.2;
-      const anger = angry ? 1 : clamp(sim.anger[i] * 1.5 - 0.3, 0, 1), dreadF = scared && !angry ? 1 : clamp((sim.fear[i] - sim.love[i]) * 1.3, 0, 0.75) * (1 - anger), joyF = angry && !(ps === P.DANCE) || scared ? 0 : st === S.MOURN ? 0 : ps === P.DANCE || ps === P.ARMS ? 1 : clamp(0.18 + sim.love[i] * 1.2 - sim.fear[i], 0, 1) * (1 - anger);
-      let yaw = 0, pit = 0; const awake = sim.aware[i] > 0.1 && near2 < 900 && (i === cull.friend || !(angry || st === S.FLEE || st === S.SHUN || st === S.MOURN || st === S.COWER || st === S.HELD || ps === P.HOE || ps === P.PICK || ps === P.PRONE || ps === P.BOW && rite || ps === P.DANCE));
-      if (awake && (i === fr || sin(time * 0.31 + sn * 50) > -0.55)) { yaw = Math.atan2(cull.lx - x, cull.lz - z) - sim.head[i]; yaw -= Math.round(yaw / 6.2832) * 6.2832; if (Math.abs(yaw) > 2.1) yaw = 0; else { yaw = clamp(yaw, -1.15, 1.15); pit = -clamp(Math.atan2(cull.ly - y - 1.6, Math.sqrt(near2)), -0.3, 0.75); } } else if (st === S.GO || st === S.CHAT) yaw = sin(time * 0.7 + sn * 80) * 0.35;
+      const anger = angry ? 1 : clamp(sim.anger[i] * 1.5 - 0.3, 0, 1), dreadF = scared && !angry ? 1 : clamp((sim.fear[i] - sim.love[i]) * 1.3, 0, 0.75) * (1 - anger), joyF = angry && !(ps === P.DANCE) || scared ? 0 : st === S.MOURN ? 0 : ps === P.DANCE || ps === P.ARMS || ps === P.HOP || ps === P.TELL ? 1 : clamp(0.18 + sim.love[i] * 1.2 - sim.fear[i], 0, 1) * (1 - anger);
+      let yaw = 0, pit = 0; const awake = sim.aware[i] > 0.1 && (near2 < 900 || cull.sky && st !== S.FLEE) && (i === cull.friend || !(angry || st === S.FLEE || st === S.SHUN || st === S.MOURN || st === S.COWER || st === S.HELD || ps === P.HOE || ps === P.PICK || ps === P.PRONE || ps === P.BOW && rite || ps === P.DANCE || st === S.CAST && !sim.act.god[i]));
+      if (awake && (i === fr || sin(time * 0.31 + sn * 50) > -0.55)) { yaw = Math.atan2(cull.lx - x, cull.lz - z) - sim.head[i]; yaw -= Math.round(yaw / 6.2832) * 6.2832; if (Math.abs(yaw) > 2.1) yaw = 0; else { yaw = clamp(yaw, -1.15, 1.15); pit = -clamp(Math.atan2(cull.ly - y - 1.6, Math.sqrt(near2)), -0.3, cull.sky ? 1.0 : 0.75); } } else if (st === S.GO || st === S.CHAT) yaw = sin(time * 0.7 + sn * 80) * 0.35;
+      // One child has had enough of the sky, and wants to know whether you are seeing this too.
+      const star = i === sim.star && cull.sky; if (star) { const k = clamp((time - 0.55) * 2.6, 0, 1); sim.head[i] = Math.PI * (1 - k * k * (3 - 2 * k)) - 0.12 * k; yaw = k < 1 ? 0.5 * Math.sin(k * 3.14) : Math.sin(time * 1.3) * 0.08; pit = k < 0.5 ? -0.5 : 0.04; this.torch[i] = 1; }
       const xq = i * 7, xf = Math.min(1, dt * 6); ex[xq] += ((ps === P.DANCE && angry ? 1 : joyF) - ex[xq]) * xf; ex[xq + 1] += (dreadF - ex[xq + 1]) * xf * 1.5; ex[xq + 2] += ((ps === P.DANCE ? 0 : anger) - ex[xq + 2]) * xf; ex[xq + 3] += (el - ex[xq + 3]) * f; ex[xq + 5] += (yaw - ex[xq + 5]) * xf; ex[xq + 6] += (pit - ex[xq + 6]) * xf;
-      const cd = sim.creed[i], base = CLOTH[(sn * 997 | 0) % 6], fm = st === S.RITE || st === S.SLOT;
-      const faith = cd === 255 ? 0 : Math.min(0.92, (sim.c[cd][i] - 0.1) * 1.25) * (sn < 0.12 ? 0.4 : 1), dread = 1 - 0.72 * clamp((sim.fear[i] - sim.love[i]) * 1.8 - 0.2, 0, 1);
+      let snap = 0; const cd = sim.creed[i], base = CLOTH[(sn * 997 | 0) % 6], fm = st === S.RITE || st === S.SLOT || st === S.SWARM;
+      if (time - this.last[i] > 0.3) snap = 1; this.last[i] = time; const cc = cd === 0 && sim.vil[i] === 1 ? 3 : cd; const faith = cd === 255 ? 0 : Math.min(0.92, (sim.c[cd][i] - 0.1) * 1.25) * (sn < 0.12 ? 0.4 : 1), dread = 1 - 0.72 * clamp((sim.fear[i] - sim.love[i]) * 1.8 - 0.2, 0, 1);
       for (let j = 0; j < 3; j++) {
-        let g = base[j] + ((cd === 255 ? 0 : CREED[cd][j] * dread) - base[j]) * faith;
-        if (fm) { const ink = sim.ink[i]; const dc = CREED[cd < 3 ? cd : Math.max(0, sim.v[sim.vil[i]].doctrine)][j] * (0.45 + 0.55 * dread); g = ink === 1 ? 0.02 + dc * 0.05 : ink === 2 ? [0.95, 0.55, 0.08][j] : dc * 1.15 + 0.03; }
+        let g = sim.other[i] ? [0.30, 0.42, 0.06][j] : base[j] + ((cd === 255 ? 0 : CREED[cc][j] * dread) - base[j]) * faith;
+        if (fm) { const ink = sim.ink[i]; const dc = st === S.SWARM ? FLOCK[Math.max(0, sim.vigil?.fl[i] ?? 0)][j] : CREED[cd < 3 ? cd : Math.max(0, sim.v[sim.vil[i]].doctrine)][j] * (0.45 + 0.55 * dread); g = ink === 1 ? 0.02 + dc * 0.05 : ink === 2 ? [0.95, 0.55, 0.08][j] : dc * 1.15 + 0.03; }
         if (sim.prophet[i]) g = [1, 0.72, 0.2][j];
-        col[i * 3 + j] += (g - col[i * 3 + j]) * cf;
+        col[i * 3 + j] += (g - col[i * 3 + j]) * (snap || (st === S.SWARM ? cs : st === S.CAST ? Math.min(1, dt * 2.2) : cf));
       }
       const o = m * 4, iw = m * 4; this.map[i] = m++; d[o] = col[i * 3]; d[o + 1] = col[i * 3 + 1]; d[o + 2] = col[i * 3 + 2];
-      d[o + 3] = (this.torch[i] > 0.5 ? 1 : 0) + (st === S.HAUL ? 2 : 0) + (sim.prophet[i] ? 4 : 0) + (hover === i || cull.friend === i ? 8 : 0) + (faith > 0.45 && sn > 0.45 && !(sim.fear[i] > 0.32 && sim.fear[i] > sim.love[i]) ? 16 : 0) + (fm ? 32 : 0) + (st === S.RIOT ? 64 : 0) + (sim.loaf[i] > sim.time && this.torch[i] <= 0.5 && st !== S.RIOT ? 128 : 0);
+      d[o + 3] = (this.torch[i] > 0.5 ? 1 : 0) + (st === S.HAUL ? 2 : 0) + (hover === i || cull.friend === i ? 8 : 0) + (faith > 0.45 && sn > 0.45 && !(sim.fear[i] > 0.32 && sim.fear[i] > sim.love[i]) ? 16 : 0) + (fm || sim.vigil ? 32 : 0) + (st === S.RIOT ? 64 : 0) + (sim.loaf[i] > sim.time && this.torch[i] <= 0.5 && st !== S.RIOT ? 128 : 0);
       a[o] = x; a[o + 1] = y + hop; a[o + 2] = z; a[o + 3] = (st === S.HELD ? Math.atan2(cull.cx - x, cull.cz - z) : sim.head[i]) + spin;
-      b[o] = k[q]; b[o + 1] = k[q + 1]; b[o + 2] = k[q + 2]; b[o + 3] = k[q + 3];
+      b[o] = k[q]; b[o + 1] = k[q + 1]; b[o + 2] = k[q + 2] * (wave ? -1 : 1); b[o + 3] = k[q + 3];
       c[o] = k[q + 4]; c[o + 1] = k[q + 5]; c[o + 2] = tum; c[o + 3] = sim.size[i] * grow * this.vis[i];
       if (st === S.DEAD) a[o + 1] -= 0.75 + Math.max(0, 3 - sim.timer[i]) * 0.4;
-      e[iw] = sn; e[iw + 1] = this.vis[i]; e[iw + 2] = ex[xq + 5]; e[iw + 3] = ex[xq + 6]; ef[iw] = ex[xq]; ef[iw + 1] = ex[xq + 1]; ef[iw + 2] = ex[xq + 2]; ef[iw + 3] = ex[xq + 3];
-      if (this.torch[i] > 0.3) { this.torches[nt * 4] = x; this.torches[nt * 4 + 1] = z; this.torches[nt * 4 + 2] = this.torch[i]; this.torches[nt * 4 + 3] = fm ? 1 : 1.5; nt++; }
+      e[iw] = sn; e[iw + 1] = st === S.SWARM ? sim.vigil?.fl[i] ?? 3 : cd < 3 ? cd : 3; e[iw + 2] = ex[xq + 5]; e[iw + 3] = ex[xq + 6]; ef[iw] = ex[xq]; ef[iw + 1] = ex[xq + 1]; ef[iw + 2] = ex[xq + 2]; ef[iw + 3] = ex[xq + 3];
+      if (this.torch[i] > 0.3) { this.torches[nt * 4] = x; this.torches[nt * 4 + 1] = z; this.torches[nt * 4 + 2] = this.torch[i]; this.torches[nt * 4 + 3] = fm ? 1 : 1.5; this.tc[nt] = e[iw + 1]; nt++; }
     }
     this.nt = nt; this.geos[0].instanceCount = this.geos[1].instanceCount = m;
     for (const q of [A, B, C, D, E, F]) q.needsUpdate = true;

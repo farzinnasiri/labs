@@ -9,4 +9,4 @@ export function buildSlots(M, layout) {
     for (const f of p.frags) { const c = [0, 0, 0], n = f.h.p.length / 3; f.h.p.forEach((v, k) => c[k % 3] += v / n); let r = 0; for (let k = 0; k < n; k++) r = Math.max(r, Math.hypot(f.h.p[k * 3] - c[0], f.h.p[k * 3 + 1] - c[1], f.h.p[k * 3 + 2] - c[2])); slots.push({ name: 'frag', of: s.name, home: s.home, mass: s.mass / p.frags.length, mat: s.mat, hulls: [f.h.p], r, R: rad(f.h.p) }); draw.push(f.g); } });
   return { slots, draw, flames, NO, lamp };
 }
-export const physicsInit = (room, S) => ({ slots: S.slots, NO: S.NO, solids: [...room.solids, [-X - .3, X + .3, 0, Y, ZF, ZF + .4], [-1.95, 1.95, 0, .014, -1.94, .70]], hook: { p: HOOK, slot: S.lamp, anchor: [0, HOOK[1] - S.slots[S.lamp].home[1], 0] } });
+export const physicsInit = (room, S, worlds) => ({ worlds, slots: S.slots, NO: S.NO, solids: [...room.solids, [-X - .3, X + .3, 0, Y, ZF, ZF + .4], [-1.95, 1.95, 0, .014, -1.94, .70]], hook: { p: HOOK, slot: S.lamp, anchor: [0, HOOK[1] - S.slots[S.lamp].home[1], 0] } });

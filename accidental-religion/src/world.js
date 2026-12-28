@@ -58,19 +58,41 @@ export const VILLAGES = [
 ];
 // Where those who disagree with their village go to say so.
 const GROUNDS = [[-1, 27], [28, 37], [-36, -84]];
+export const CHUTE = [-84, -176, -53, -110]; // from, to
 const BRIDGE_Z = [1, -52, 62];
 
-function rawHeight(x, z) {
-  const n = fbm(x * 0.018 + 5, z * 0.018 + 3, 4);
-  let h = 1.2 + n * 5.5;
-  const r = Math.hypot(x * 0.92, Math.min(z, 0) * 0.98 + Math.max(z, 0) * 0.62);
-  const rim = smooth(105, 330, r);
-  const ridge = 1 - Math.abs(fbm(x * 0.011 + 40, z * 0.011 + 11, 5) * 2 - 1);
-  h += rim * (26 + 95 * ridge * ridge) * (0.5 + 0.7 * smooth(80, -200, z));
-  const far = smooth(260, 800, r);
-  h += far * 120 * ridge;
-  return h;
+const rimOf = (x, z) => Math.hypot(x * 0.92, Math.min(z, 0) * 0.98 + Math.max(z, 0) * 0.62);
+function uplift(x, z) {
+  const r = rimOf(x, z), rim = smooth(105, 330, r); if (rim <= 0) return 0;
+  // The river leaves through a gap in the mountains, so that the evening sun can look in.
+  const gap = z < 0 ? mix(1, 0.05 + 0.95 * smooth(18, 150 + Math.abs(z) * 0.12, Math.abs(x - riverX(Math.max(z, -190)) - (z < -190 ? (z + 190) * 0.12 : 0))), smooth(-90, -190, z)) : 1;
+  const ridge = 1 - Math.abs(fbm(x * 0.0088 + 40, z * 0.0088 + 11, 6) * 2 - 1), big = 1 - Math.abs(noise(x * 0.0042 + 3, z * 0.0042 + 8) * 2 - 1), k = 0.5 + 0.7 * smooth(80, -200, z);
+  return (rim * (16 + 62 * ridge * ridge + 58 * big * ridge) * k + smooth(230, 620, r) * (150 * big * ridge + 70 * ridge * ridge)) * gap;
 }
+// Rain. Eighty thousand drops run down the raw mountains, cut gullies where they are fast and leave scree where they are slow.
+const EN = 420, EC = 4.4, EX = -924, EZ = -980; let eroded = null;
+function erode() {
+  const h = new Float32Array(EN * EN), R = rng(4242); for (let j = 0; j < EN; j++) for (let i = 0; i < EN; i++) h[j * EN + i] = uplift(EX + i * EC, EZ + j * EC);
+  const drop = (n) => { for (let d = 0; d < n; d++) {
+    let x = 2 + R() * (EN - 5), y = 2 + R() * (EN - 5), dx = 0, dy = 0, v = 1, w = 1, sed = 0;
+    for (let s = 0; s < 46; s++) {
+      const i = x | 0, j = y | 0, u = x - i, q = y - j, k = j * EN + i, a = h[k], b = h[k + 1], c = h[k + EN], e = h[k + EN + 1], gx = (b - a) * (1 - q) + (e - c) * q, gy = (c - a) * (1 - u) + (e - b) * u, h0 = a * (1 - u) * (1 - q) + b * u * (1 - q) + c * (1 - u) * q + e * u * q;
+      dx = dx * 0.12 - gx * 0.88; dy = dy * 0.12 - gy * 0.88; const l = Math.hypot(dx, dy); if (l < 1e-5) break; dx /= l; dy /= l; x += dx; y += dy; if (x < 1 || y < 1 || x > EN - 3 || y > EN - 3) break;
+      const i2 = x | 0, j2 = y | 0, u2 = x - i2, q2 = y - j2, k2 = j2 * EN + i2, h1 = h[k2] * (1 - u2) * (1 - q2) + h[k2 + 1] * u2 * (1 - q2) + h[k2 + EN] * (1 - u2) * q2 + h[k2 + EN + 1] * u2 * q2, dh = h1 - h0, cap = Math.max(-dh / EC, 0.02) * v * w * 5.5;
+      let m; if (sed > cap || dh > 0) m = dh > 0 ? Math.min(dh, sed) : (sed - cap) * 0.28; else m = -Math.min((cap - sed) * 0.32, -dh * 0.8);
+      sed -= m; h[k] += m * (1 - u) * (1 - q); h[k + 1] += m * u * (1 - q); h[k + EN] += m * (1 - u) * q; h[k + EN + 1] += m * u * q; v = Math.sqrt(Math.max(0.05, v * v - dh * 0.32)); w *= 0.965;
+    } } };
+  // Anything steeper than rock can stand slides.
+  const slide = (n) => { const T = EC * 1.32; for (let p = 0; p < n; p++) for (let j = 1; j < EN - 1; j++) for (let i = 1; i < EN - 1; i++) { const k = j * EN + i; let lo = k, m = h[k]; for (const o of [-1, 1, -EN, EN]) if (h[k + o] < m) { m = h[k + o]; lo = k + o; } const d = h[k] - m - T; if (d > 0) { h[k] -= d * 0.42; h[lo] += d * 0.42; } } };
+  slide(6); drop(48000); slide(3); drop(32000); slide(2); return h;
+}
+function mountains(x, z) {
+  eroded ||= erode(); const u = clamp((x - EX) / EC, 1, EN - 3), v = clamp((z - EZ) / EC, 1, EN - 3), i = u | 0, j = v | 0, f = u - i, g = v - j, h = eroded, k = j * EN + i;
+  const c = (a, b, c2, d, t) => b + 0.5 * t * (c2 - a + t * (2 * a - 5 * b + 4 * c2 - d + t * (3 * (b - c2) + d - a))), row = (q) => c(h[q - 1], h[q], h[q + 1], h[q + 2], f);
+  return Math.max(0, c(row(k - EN), row(k), row(k + EN), row(k + 2 * EN), g));
+}
+
+function rawHeight(x, z) { return 1.2 + fbm(x * 0.018 + 5, z * 0.018 + 3, 4) * 5.5 + mountains(x, z) * smooth(103, 135, rimOf(x, z)); }
 
 function height0(x, z) {
   let h = rawHeight(x, z);
@@ -117,7 +139,8 @@ export function buildWorld(seed = 7) {
     return h;
   };
 
-  const houses = [], fields = [], trees = [], villages = [];
+  // Something large will come down the hill behind Ilva one day. Nobody has built there, and nobody knows why.
+  const houses = [], fields = [], trees = [], villages = [], chute = (x, z, r) => { const t = clamp(((x - CHUTE[2]) * (CHUTE[0] - CHUTE[2]) + (z - CHUTE[3]) * (CHUTE[1] - CHUTE[3])) / ((CHUTE[0] - CHUTE[2]) ** 2 + (CHUTE[1] - CHUTE[3]) ** 2), 0, 1); return Math.hypot(x - mix(CHUTE[2], CHUTE[0], t), z - mix(CHUTE[3], CHUTE[1], t)) < r; };
   const clearOf = (x, z, r) => {
     for (const g of GROUNDS) if (Math.abs(x - g[0]) < 7 + r && Math.abs(z - g[1]) < 11 + r) return false;
     for (const h of houses) if (Math.hypot(h.x - x, h.z - z) < h.rad + r) return false;
@@ -147,7 +170,7 @@ export function buildWorld(seed = 7) {
       let ok = true;
       for (const w2 of VILLAGES) if (Math.hypot(x - w2.x, z - w2.z) < w2.r + 2 + rad * 0.6) ok = false;
       for (const h of houses) if (Math.hypot(h.x - x, h.z - z) < h.rad + rad + (R() < 0.55 ? -0.7 : 1.5)) { ok = false; break; }
-      if (!ok || !clearOf(x, z, 0)) continue;
+      if (!ok || !clearOf(x, z, 0) || chute(x, z, 4.4 + rad)) continue;
       const face = Math.atan2(d.z - z, d.x - x);
       const ang = -face + Math.PI / 2 + (R() - 0.5) * 0.35;
       const doorX = x + Math.cos(face) * (l / 2 + 1), doorZ = z + Math.sin(face) * (l / 2 + 1);
@@ -181,10 +204,10 @@ export function buildWorld(seed = 7) {
     villages.push(v);
   });
 
-  const tree = (x, z, kind, s) => trees.push({ x, z, y: height(x, z), kind, s, r: R() });
+  const tree = (x, z, kind, s) => !chute(x, z, 5) && trees.push({ x, z, y: height(x, z), kind, s, r: R() });
   for (let i = 0; i < 9000 && trees.length < 640; i++) {
     const x = (R() - 0.5) * 380, z = (R() - 0.5) * 380;
-    let bad = false;
+    let bad = Math.abs(x - 5) < 96 && z > 16 && z < 100; // the meadow stays open: this is where they gather
     for (const v of VILLAGES) if (Math.hypot(x - v.x, z - v.z) < v.r + 3) bad = true;
     for (const v of villages) if (Math.hypot(x - v.plaza.x, z - v.plaza.z) < v.plaza.r || Math.hypot(x - v.quarry[0], z - v.quarry[1]) < 8) bad = true;
     if (bad || !clearOf(x, z, 1.2)) continue;

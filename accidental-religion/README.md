@@ -1,16 +1,16 @@
 # I Accidentally Started a Religion
 
-Three thousand tiny people can see your cursor, and they have opinions about it. Click for lightning, hold still to drop bread, or lift somebody into the sky. They tell each other what they saw, build you in stone, and sometimes pull you down again.
+Three thousand tiny people can see your cursor, and they have never seen anything like it. Click, and lightning strikes. Hold, and bread falls. Somebody happened to be hopping at the time, so now everybody hops.
 
-**[Try it](https://labs.farzin.space/accidental-religion/)**
+**[Try it](https://labs.farzin.space/accidental-religion/)** or [watch the video](screenshots/accidental-religion.mp4)
 
-![Bread falling on the square](screenshots/bread.jpg)
+![Your cursor arrives](screenshots/arrival.jpg)
 
-![Two beliefs holding their ceremonies at dusk](screenshots/dusk.jpg)
+![At dusk they stand in your shape](screenshots/dusk.jpg)
 
-![A village that has had enough](screenshots/riot.jpg)
+![A village changes its mind](screenshots/changed-mind.jpg)
 
-Leave them alone and they never find religion. `pnpm playstyles` plays the valley as eight different gods and prints what each one gets. Credits are in [CREDITS.md](CREDITS.md).
+The opening is guided, one step at a time. After that the valley is yours, and a village can change its mind about you. Beliefs come from what each person saw or was told. The gods are invented, and so are the villages. Lightning is a bright flash. Credits are in [CREDITS.md](CREDITS.md).
 
 **Stack:** Three.js, WebGL 2, GLSL, JavaScript, Vite.
 

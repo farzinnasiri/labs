@@ -1,8 +1,10 @@
 // Plays the same valley, with the same people and the same random seed, as different kinds of god.
 // usage: node tools/playstyles.mjs [minutes] [style|all] [seed]
+// Every run first plays the whole opening act, as a visitor who follows it and chooses lightning. SKIP=1 presses Skip instead.
 // Only the public acts are used (move, strike, give, lift, wait), and the outcome is printed.
 import { buildWorld } from '../src/world.js';
 import { Sim, RITES, S } from '../src/sim.js';
+import { opening } from './visitor.mjs';
 import { ICON_NAMES } from '../src/icons.js';
 
 const DT = 1 / 30, MIN = +(process.argv[2] || 8);
@@ -23,7 +25,7 @@ const styles = {
     const c = s.time % 40;
     if (c < 20) { const p = at(s, 0); s.setGod(p.x, p.z, true, DT); if (c > 4 && c < 9) s.give(p.x, p.z, DT); else s.stopGiving(); } else { s.stopGiving(); const p = at(s, 1, 22); s.setGod(p.x, p.z, true, DT); if (s.frame % (30 * 10) === 0) s.strike(p.x, p.z); }
   },
-  oneBolt(s) { s.setGod(-20, 34, s.time < 20, DT); if (s.frame === 300) s.strike(-20, 34); },
+  oneBolt(s) { const t = s.time - s.began; s.setGod(-20, 34, t < 20, DT); if (t >= 10 && t < 10 + DT) s.strike(-20, 34); },
   collector(s) {
     const c = s.time % 24, k = Math.floor(s.time / 48) % 2, p = at(s, k);
     s.setGod(p.x, p.z, true, DT);
@@ -38,10 +40,11 @@ buildWorld(7);
 console.log(`world built in ${(performance.now() - world0).toFixed(0)} ms, ${MIN} simulated minutes per god\n`);
 for (const [name, act] of Object.entries(styles)) {
   if (only && only !== name) continue;
-  const s = new Sim(buildWorld(7), { n: 3000, seed });
+  let s; if (process.env.SKIP) { s = new Sim(buildWorld(7), { n: 3000, seed }); s.t = 0.12; s.reach = 0.6; } else s = opening('obedient', seed).sim;
+  s.began = s.time; s.events.length = 0; s.stats.killed = 0;
   const t = performance.now();
   const steps = (MIN * 60) / DT;
-  for (let k = 0; k < steps; k++) { act(s); s.step(DT); }
+  for (let k = 0; k < steps; k++) { act(s); s.god.wait = s.god.still > 6; s.step(DT); } // the browser makes the same rule for the hourglass
   const ms = (performance.now() - t) / steps;
   const count = (k) => s.events.filter((e) => e.type === k).length;
   console.log(`#${seed} ${name}: riots ${count('riot')}, feuds ${count('feud')}, monuments ${count('monument')}, small churches ${count('sect')}, killed ${s.stats.killed}, prophets made ${count('prophet')} | ` + s.v.map((v) => `${v.name}: ${v.doctrine < 0 ? 'none' : ICON_NAMES[v.doctrine] + ' (' + s.epithet(v) + ')'} ${v.share.map((x) => Math.round(x * 100)).join('/')} none ${Math.round((1 - v.believers / v.pop) * 100)} rite ${v.riteShare ? RITES[v.rite] : '-'}`).join(' | '));
