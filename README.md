@@ -8,7 +8,7 @@ Things to play with in a browser. They live at [labs.farzin.space](https://labs.
 | [![Sun in Your Hands](sun-in-your-hands/screenshots/sunset.jpg)](sun-in-your-hands) | **[Sun in Your Hands](sun-in-your-hands)**<br>Drag the Sun across a valley and watch the light follow.<br>[Open it](https://labs.farzin.space/sun-in-your-hands/) |
 | [![Ocean Cube](ocean-cube/screenshots/tilt.jpg)](ocean-cube) | **[Ocean Cube](ocean-cube)**<br>A small ocean in a glass box. Tilt it, freeze it, shake it.<br>[Open it](https://labs.farzin.space/ocean-cube/) |
 | [![Watching Eye](watching-eye/screenshots/eye.jpg)](watching-eye) | **[Watching Eye](watching-eye)**<br>An eye that notices you.<br>[Open it](https://labs.farzin.space/watching-eye/) |
-| [![Frozen Voice](frozen-voice/screenshots/macro.jpg)](frozen-voice) | **[Frozen Voice](frozen-voice)**<br>Say something and it freezes into a snowflake.<br>[Open it](https://labs.farzin.space/frozen-voice/) |
+| [![Frozen Voice](frozen-voice/screenshots/i-love-you.jpg)](frozen-voice) | **[Frozen Voice](frozen-voice)**<br>Say something and it freezes into a snowflake.<br>[Open it](https://labs.farzin.space/frozen-voice/) |
 
 These five were made by OpenAI’s Astra 6.3 in Codex, on persistent mode, one agent per project.
 
