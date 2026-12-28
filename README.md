@@ -17,10 +17,9 @@ These five were made by OpenAI’s Astra 6.3 in Codex, on persistent mode, one a
 | [![Peel Reality](peel-reality/screenshots/layers.jpg)](peel-reality) | **[Peel Reality](peel-reality)**<br>A still life you can peel off the screen, layer by layer, until nothing is left.<br>[Open it](https://labs.farzin.space/peel-reality/) |
 | [![Gravity Belongs to You](gravity-belongs-to-you/screenshots/planet.jpg)](gravity-belongs-to-you) | **[Gravity Belongs to You](gravity-belongs-to-you)**<br>Hold the mouse and a tidy room falls into your cursor.<br>[Open it](https://labs.farzin.space/gravity-belongs-to-you/) |
 | [![I Accidentally Started a Religion](accidental-religion/screenshots/dusk.jpg)](accidental-religion) | **[I Accidentally Started a Religion](accidental-religion)**<br>Three thousand tiny people have noticed your cursor.<br>[Open it](https://labs.farzin.space/accidental-religion/) |
-| [![You Are Natural Selection](natural-selection/screenshots/family.jpg)](natural-selection) | **[You Are Natural Selection](natural-selection)**<br>Change the world, and see what becomes of one family.<br>[Open it](https://labs.farzin.space/natural-selection/) |
 | [![What Looks Back](what-looks-back/screenshots/cup.jpg)](what-looks-back) | **[What Looks Back](what-looks-back)**<br>An old mirror in an empty castle shows you what you most desire.<br>[Open it](https://labs.farzin.space/what-looks-back/) |
 
-These five were made by Anthropic’s Opus 5.6 on high reasoning, one agent per project.
+These four were made by Anthropic’s Opus 5.6 on high reasoning, one agent per project.
 
 ## Run one
 

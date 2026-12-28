@@ -17,9 +17,9 @@
   header a { color: #9aa3ab; padding: 10px 0 }
   header a:hover { color: #e8e8e6 }
   main { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(320px, 40%)), 1fr)); gap: clamp(32px, 4vw, 56px) clamp(16px, 2vw, 28px) }
-  main a:nth-child(5n+1) { grid-column: 1 / -1 }
+  main a:first-child { grid-column: 1 / -1 }
   img { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 6px; background: #16181b }
-  main a:nth-child(5n+1) img { aspect-ratio: 21 / 10 }
+  main a:first-child img { aspect-ratio: 21 / 10 }
   h2 { font-size: 19px; font-weight: 600; letter-spacing: -.01em; padding-top: 14px }
   p { color: #9aa3ab }
   main a:hover h2, main a:focus-visible h2 { text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1px }
@@ -71,11 +71,6 @@
     <img src="/previews/accidental-religion.webp" alt="" loading="lazy">
     <h2>I Accidentally Started a Religion</h2>
     <p>Three thousand tiny people have noticed your cursor.</p>
-  </a>
-  <a href="/natural-selection/">
-    <img src="/previews/natural-selection.webp" alt="" loading="lazy">
-    <h2>You Are Natural Selection</h2>
-    <p>Change the world, and see what becomes of one family.</p>
   </a>
   <a href="/what-looks-back/">
     <img src="/previews/what-looks-back.webp" alt="" loading="lazy">

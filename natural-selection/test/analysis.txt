@@ -1,8 +1,0 @@
-sim bf3e9a64128e; extinct: selection 4/112, control 100/112; cap 220
-median time of extinction in controls: 279
-flood minus calm: fin +0.16 (SD 0.19, 12/16 worlds, p=0.0048); gill +0.12 (SD 0.19, 14/16 worlds, p=0.0214); tail +0.10 (SD 0.18, 10/16 worlds, p=0.0496)
-cold minus calm: fur +0.27 (SD 0.21, 14/16 worlds, p=0.0002, survives correction); carn +0.02 (SD 0.03, 11/16 worlds, p=0.0467)
-heat minus calm: fur -0.22 (SD 0.11, 16/16 worlds, p=0.0001, survives correction); sail +0.17 (SD 0.14, 13/16 worlds, p=0.0002, survives correction)
-forest minus calm: carn +0.03 (SD 0.06, 13/16 worlds, p=0.0015)
-heavy minus calm: size -0.05 (SD 0.06, 13/16 worlds, p=0.0053); leg -0.08 (SD 0.11, 14/16 worlds, p=0.0104); thick +0.06 (SD 0.11, 11/16 worlds, p=0.0372); neck -0.14 (SD 0.12, 13/16 worlds, p=0.0007)
-light minus calm: size +0.05 (SD 0.07, 13/16 worlds, p=0.0167); thick -0.09 (SD 0.14, 12/16 worlds, p=0.0154); girth -0.06 (SD 0.09, 10/16 worlds, p=0.0184)
