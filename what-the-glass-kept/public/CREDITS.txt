@@ -1,0 +1,4 @@
+Models, textures, HDRIs: Poly Haven (CC0). People, clothes, hair: MakeHuman / MPFB system assets (CC0). Dog: "Wolf" by Quaternius, poly.pizza (CC0).
+Motion: The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH conversion by Bruce Hahne (cgspeed.com).
+Handwriting: The Hershey Fonts were originally created by Dr. A. V. Hershey while working at the U. S. National Bureau of Standards. The format of the Font data in this distribution was originally created by James Hurt, Cognition, Inc., 900 Technology Park Drive, Billerica, MA 01821 (mit-eddie!ci-dandelion!hurt).
+Code libraries: three.js (MIT), meshoptimizer decoder (MIT).

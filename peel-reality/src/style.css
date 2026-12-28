@@ -1,0 +1,18 @@
+@font-face { font-family: Archivo; src: url('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: Mono; src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2'); }
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#view.held { cursor: grabbing; }
+#nothing { position: fixed; inset: 0; display: grid; place-items: center; background: #000; color: #a3a3a3; cursor: none; }
+#nothing.point { cursor: default; }
+#nothing[hidden] { display: none; }
+#nothing p { position: absolute; top: calc(50% + 84px); font: 400 17px/1.6 Archivo, sans-serif; text-align: center; opacity: 0; transition: opacity 2.4s; white-space: pre-line; }
+#nothing button { width: 120px; height: 120px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; opacity: 0; transition: opacity 3s; outline-offset: -30px; }
+#nothing i { width: 5px; height: 5px; border-radius: 50%; background: #fff; transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+#nothing.point i { animation: wait 3.6s ease-in-out infinite; }
+@keyframes wait { 50% { box-shadow: 0 0 0 9px rgb(255 255 255 / .14); } }
+#nothing button:hover i, #nothing button:focus-visible i { transform: scale(3); }
+#nothing.words p, #nothing.point button { opacity: 1; }
+#fail { position: fixed; inset: 0; margin: auto; height: 3em; width: min(80%, 32em); color: #ccc; font: 16px/1.5 Archivo, sans-serif; text-align: center; }
+#fail[hidden] { display: none; }

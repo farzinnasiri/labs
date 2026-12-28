@@ -1,0 +1,8 @@
+sim bf3e9a64128e; extinct: selection 16/224, control 213/224; cap 220
+median time of extinction in controls: 246
+flood minus calm: neck -0.08 (SD 0.17, 20/32 worlds, p=0.0132); fin +0.23 (SD 0.25, 28/32 worlds, p=0.0000, survives correction); armor +0.04 (SD 0.11, 22/32 worlds, p=0.0277); gill +0.17 (SD 0.15, 28/32 worlds, p=0.0000, survives correction)
+cold minus calm: neck -0.08 (SD 0.19, 22/32 worlds, p=0.0306); fur +0.27 (SD 0.17, 28/32 worlds, p=0.0000, survives correction); carn +0.02 (SD 0.04, 19/32 worlds, p=0.0272); girth +0.08 (SD 0.16, 22/32 worlds, p=0.0046)
+heat minus calm: size -0.06 (SD 0.08, 25/32 worlds, p=0.0003, survives correction); fur -0.18 (SD 0.09, 31/32 worlds, p=0.0000, survives correction); sail +0.19 (SD 0.15, 29/32 worlds, p=0.0000, survives correction)
+forest minus calm: gill +0.11 (SD 0.22, 20/32 worlds, p=0.0087); carn +0.03 (SD 0.07, 24/32 worlds, p=0.0013)
+heavy minus calm: size -0.07 (SD 0.07, 30/32 worlds, p=0.0000, survives correction); leg -0.10 (SD 0.14, 24/32 worlds, p=0.0001, survives correction); thick +0.08 (SD 0.09, 26/32 worlds, p=0.0000, survives correction); neck -0.11 (SD 0.13, 23/32 worlds, p=0.0001, survives correction); gill +0.04 (SD 0.10, 20/32 worlds, p=0.0249); carn +0.01 (SD 0.02, 27/32 worlds, p=0.0006, survives correction)
+light minus calm: thick -0.15 (SD 0.15, 27/32 worlds, p=0.0000, survives correction); carn -0.01 (SD 0.02, 22/32 worlds, p=0.0156)

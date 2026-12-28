@@ -12,6 +12,16 @@ Things to play with in a browser. They live at [labs.farzin.space](https://labs.
 
 These five were made by Astra 6.3 on persistent mode, one agent per project.
 
+| | |
+| --- | --- |
+| [![Peel Reality](peel-reality/screenshots/layers.jpg)](peel-reality) | **[Peel Reality](peel-reality)**<br>A still life you can peel off the screen, layer by layer, until nothing is left.<br>[Open it](https://labs.farzin.space/peel-reality/) |
+| [![Gravity Belongs to You](gravity-belongs-to-you/screenshots/planet.jpg)](gravity-belongs-to-you) | **[Gravity Belongs to You](gravity-belongs-to-you)**<br>Hold the mouse and a tidy room falls into your cursor.<br>[Open it](https://labs.farzin.space/gravity-belongs-to-you/) |
+| [![I Accidentally Started a Religion](accidental-religion/screenshots/dusk.jpg)](accidental-religion) | **[I Accidentally Started a Religion](accidental-religion)**<br>Three thousand tiny people have noticed your cursor.<br>[Open it](https://labs.farzin.space/accidental-religion/) |
+| [![You Are Natural Selection](natural-selection/screenshots/bones.jpg)](natural-selection) | **[You Are Natural Selection](natural-selection)**<br>Change the world and watch its animals adapt, or not.<br>[Open it](https://labs.farzin.space/natural-selection/) |
+| [![What the Glass Kept](what-the-glass-kept/screenshots/vision.jpg)](what-the-glass-kept) | **[What the Glass Kept](what-the-glass-kept)**<br>A forgotten mirror asks you three small things.<br>[Open it](https://labs.farzin.space/what-the-glass-kept/) |
+
+These five were made by Opus 5.6 on high reasoning, one agent per project.
+
 ## Run one
 
 ```sh
