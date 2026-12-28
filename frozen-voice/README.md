@@ -10,7 +10,7 @@ Say a name, whisper something or laugh. Your voice grows into a snowflake, and i
 
 ![A crystal opened from a shared link](screenshots/shared-crystal.jpg)
 
-The ice crackles as it grows and rings when you turn it. **M** mutes it.
+The ice cracks as each branch opens, then freezes with a last sweep of light. **M** mutes it.
 
 Your voice stays on your device. A shared link holds the shape and nothing you said.
 

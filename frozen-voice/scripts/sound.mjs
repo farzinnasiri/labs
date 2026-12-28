@@ -22,7 +22,7 @@ try {
   const errors=[]
   let requests=0
   page.on('pageerror',err=>{errors.push(err.message);console.error(err)})
-  page.on('request',req=>{if(req.url().endsWith(base+'frost.mp3')) requests++})
+  page.on('request',req=>{if(req.url().endsWith(base+'frost.wav')) requests++})
   await page.addInitScript(()=>{
     window.AudioContext=class extends AudioContext {
       constructor(options){
@@ -150,6 +150,8 @@ try {
   await page.click('#speaker')
   await wait(130)
   assert.equal(await page.getAttribute('#speaker','data-muted'),'false')
+  assert.equal(await page.evaluate(()=>capture.peak),0)
+  await play("play")
   assert(await page.evaluate(()=>capture.peak>0))
   for(const hidden of [true,false]){
     await page.evaluate(hidden=>{

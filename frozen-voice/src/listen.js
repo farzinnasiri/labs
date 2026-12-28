@@ -54,11 +54,11 @@ export async function openClip(file) {
   }
 }
 
-export function previewPlayer({context,output,onStop}) {
+export function previewPlayer({context,output,onStop,lead}) {
   const ready=context.resume()
   let source,gain,start,closed=false
   return {
-    get elapsed(){return start===undefined?null:context.currentTime-start},
+    get elapsed(){return start===undefined?null:Math.max(0,context.currentTime-start-lead())},
     async play(clip) {
       await ready
       if(closed || context.state==='closed') return

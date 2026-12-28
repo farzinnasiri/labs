@@ -10,4 +10,4 @@ The synthetic speech used in local development tests is excluded from distributi
 
 ## Ice
 
-[The ice texture](public/frost.mp3) is an original sound effect generated for Frozen Voice with [OpenAI Sound](https://openai.com/). It was trimmed, filtered and compressed locally. It contains no third-party sample and carries no separate stock audio licence. [The sound engine](src/frost.js) plays short fragments and synthesizes the crystal's resonances directly in Web Audio.
+[Ice fractures](public/frost.wav) is an original effect generated for Frozen Voice with [OpenAI Sound](https://openai.com/). Four isolated cracks and one spreading fracture were cut from a new take, levelled and packed as mono PCM. No third-party recordings or stock audio licences apply to this effect. [The player](src/frost.js) links the cracks to the opening of the primary branches and the spreading fracture to the final sweep of reflected light.

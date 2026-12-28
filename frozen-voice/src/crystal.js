@@ -24,7 +24,7 @@ export function growCrystal(recipe) {
   const { seed, spread, plate, density, heart, width, feather, notes } = recipe
   const rand = randomSequence(seed)
   const facet = randomSequence(seed ^ 214)
-  const pieces = []
+  const pieces = [], branches=[]
   // A hexagonal bevelled prism, its growth interval and taper. Kinds 0, 1, 2
   // and 3 distinguish needles, plates, core and primary veins.
   function prism(x,y,angle,length,radius,z,depth,kind,start,end,
@@ -208,6 +208,9 @@ export function growCrystal(recipe) {
     const phase=rand()*6.28
     const second=rand()
     if(len<.013 || (sheet>.45 && !mainPlate && len<stem*1.1)) continue
+    // Match the first full-width bevel in ice.vert. The six copies open
+    // together, so expose a single event for each primary whorl.
+    if(emphasis) branches.push({at:y+.19*(end-y),y,len,w,speech,row:i})
     for(const hand of [-1,1]){
       const a=turn*hand
       const x=hand*sin60*len
@@ -274,7 +277,7 @@ export function growCrystal(recipe) {
   const layout=solid+sector>.52 ? 0 : cap>.44 ? 1 : star>.41 ? 2 :
     fern>.38 || spear>.37 ? 3 : bloom>.38 ? 4 : 5
   const nucleus=[core*scale, layout, .6*heart+.4*width, .5*density+.5*spread]
-  return { data, count: data.length / 16, nucleus, foundation:[solid,scale] }
+  return { data, branches, count: data.length / 16, nucleus, foundation:[solid,scale] }
 }
 
 // Keep the light attached to the same acoustic traits as the morphology.

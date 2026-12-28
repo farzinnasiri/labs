@@ -168,7 +168,7 @@ async function startClip(getItem,sound=false) {
   enter('playing')
   try {
     if(sound) job.player=previewPlayer(frost.player())
-    const item=await getItem()
+    const [item]=await Promise.all([getItem(),frost.ready()])
     if(job!==session) return
     stage.reset()
     job.from=stage.state.progress
@@ -337,7 +337,7 @@ async function start() {
   const sample=location.hash?null:example(0).catch(()=>null)
   try {
     stage=await createStage($('world'),{
-      onFrame,onMotion:(state,recipe,dt)=>frost.frame(state,recipe,dt,session?.phase),onHidden:hidden,canInspect:()=>mode==='idle',onInspect:inspect,
+      onFrame,onMotion:(state,branches,dt)=>frost.frame(state,branches,dt,session?.phase),onHidden:hidden,canInspect:()=>mode==='idle',onInspect:inspect,
       onGift:visible=>document.body.toggleAttribute('data-gift',visible),
       onLost(){
         hidden()

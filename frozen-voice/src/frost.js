@@ -4,13 +4,13 @@ export function createFrost(button, canvas) {
   const key='frozen-voice.muted'
   let muted=false
   try { muted=localStorage.getItem(key)==='1' } catch {}
-  // Loud enough to hear on laptop speakers after a voice at full level.
-  const presence=2
   let context, output, effects, ice, loading, blocked=false, hidden=document.hidden
-  let last, nextGrain=0, nextRing=0, travel=0, lastSound=-10
+  let front=0, seal=0, lastSound=-10, lastRow=-1
   const voices=new Set()
-  const random=(a,b)=>a+Math.random()*(b-a)
   const clamp=x=>Math.min(1,Math.max(0,x))
+  // Allow a display frame plus half a frame for input sampling. The voice clock
+  // follows audible time and the geometry gives us the next crossing.
+  const lead=()=>Math.max(0,(context.baseLatency||0)+(context.outputLatency||0)-1.5/60)
   const allowed=()=>!hidden && !blocked && !muted
 
   function fade(node,value,duration) {
@@ -29,7 +29,6 @@ export function createFrost(button, canvas) {
     if(!allowed()){
       for(const source of voices) source.stop(context.currentTime+.014)
       voices.clear()
-      travel=0
     }
   }
   function wake(force=false) {
@@ -39,75 +38,53 @@ export function createFrost(button, canvas) {
       output=context.createGain()
       effects=context.createGain()
       output.gain.value=0
-      effects.gain.value=presence
       effects.connect(output).connect(context.destination)
       update()
     }
     if(context.state!=='running') context.resume().catch(()=>{})
     if(!muted && !ice && !loading){
-      loading=fetch(import.meta.env.BASE_URL+'frost.mp3')
+      loading=fetch(import.meta.env.BASE_URL+'frost.wav')
         .then(response=>response.arrayBuffer())
         .then(bytes=>context.decodeAudioData(bytes))
         .then(buffer=>{ice=buffer})
-        .catch(()=>{}) // The resonances work independently of the texture.
+        .catch(()=>{loading=null}) // Keep the visual experience available offline.
     }
   }
 
-  // A small group of damped, inharmonic modes. Thick plates sound lower
-  // and ring longer than the fine branches of a breathy crystal.
-  function ring(pitch,level,pan,life) {
+  // Four isolated cracks at 120 ms boundaries, then one continuous
+  // 460 ms fracture. PCM keeps every attack free of codec priming.
+  function play(offset,duration,level,pan,rate=1,sweep=false) {
     const t=context.currentTime
-    const point=context.createStereoPanner()
-    point.pan.value=pan
-    point.connect(effects)
-    for(const [ratio,amp,decay] of [[1,1,1],[1.008,.38,.84],[2.67,.53,.55],[4.13,.27,.25],[5.49,.12,.17]]){
-      const osc=context.createOscillator(), envelope=context.createGain()
-      osc.frequency.value=pitch*ratio
-      envelope.gain.setValueAtTime(0,t)
-      envelope.gain.linearRampToValueAtTime(level*amp,t+.004)
-      envelope.gain.exponentialRampToValueAtTime(.00001,t+life*decay)
-      osc.connect(envelope).connect(point)
-      track(osc,t,life*decay)
+    const source=context.createBufferSource(), gain=context.createGain()
+    const position=context.createStereoPanner()
+    source.buffer=ice
+    source.playbackRate.value=rate
+    gain.gain.value=level
+    position.pan.value=pan
+    if(sweep){
+      position.pan.setValueAtTime(pan,t)
+      position.pan.linearRampToValueAtTime(-pan,t+duration)
+      gain.gain.setValueAtTime(level,t)
+      gain.gain.linearRampToValueAtTime(level*1.35,t+duration*.55)
+      gain.gain.linearRampToValueAtTime(0,t+duration)
     }
-  }
-  function track(source,t,duration,offset=0) {
+    source.connect(gain).connect(position).connect(effects)
     lastSound=Math.max(lastSound,t+duration)
     voices.add(source)
     source.onended=()=>voices.delete(source)
     source.start(t,offset)
     source.stop(t+duration)
   }
-  function grain(level,pan,rate,duration,offset) {
-    if(!ice) return
-    const t=context.currentTime
-    const source=context.createBufferSource(), envelope=context.createGain()
-    const point=context.createStereoPanner()
-    point.pan.value=pan
-    source.buffer=ice
-    source.playbackRate.value=rate
-    envelope.gain.setValueAtTime(0,t)
-    envelope.gain.linearRampToValueAtTime(level,t+.012)
-    envelope.gain.setValueAtTime(level*.81,t+duration*.52)
-    envelope.gain.linearRampToValueAtTime(0,t+duration)
-    source.connect(envelope).connect(point).connect(effects)
-    track(source,t,duration,offset??random(0,ice.duration-duration*rate))
-  }
   function toggle(){
     muted=!muted
     try { localStorage.setItem(key,muted?'1':'0') } catch {}
     if(!muted) wake()
     update()
-    if(allowed() && context) ring(random(640,690),.022,0,.92)
   }
   button.onclick=toggle
   function gesture(e){
     if(e.target.closest?.('#speaker,#record')) return
     wake()
-    if(e.type==='pointerdown' && e.target===canvas && allowed() && context &&
-        document.body.dataset.mode==='idle' && context.currentTime>=nextRing){
-      ring(random(730,815),.016,e.clientX/innerWidth*1.4-.7,.76)
-      nextRing=context.currentTime+.14
-    }
   }
   window.addEventListener('pointerdown',gesture)
   window.addEventListener('pointerup',gesture)
@@ -139,45 +116,46 @@ export function createFrost(button, canvas) {
     blocked=['asking','listening','recovering'].includes(next)
     if(blocked!==wasBlocked) update()
     if(wasBlocked && !blocked) wake()
-    if(context) fade(effects,audible?.16:presence,audible?.04:.12)
+    if(context) fade(effects,audible?.64:1,.03)
+    if(next==='playing') lastRow=-1
   }
-  function frame(s,recipe,dt,phase){
-    const before=last
-    last={x:s.x,y:s.y,z:s.z,zoom:s.zoom,progress:s.progress,seal:s.seal}
-    if(!before || !context || !allowed() || !recipe || context.state!=='running') return
-    const t=context.currentTime
-    const pitch=(472+205*recipe.feather+90*recipe.heart-108*recipe.width)
-    const pan=Math.max(-.85,Math.min(.85,s.centerX+.55*s.panX+.32*Math.sin(3*s.z)))
-    const advance=s.progress-before.progress
-    const speed=Math.hypot(s.x-before.x,s.y-before.y,s.z-before.z,.47*(s.zoom-before.zoom))/dt
-    if((phase==='play'||phase==='settle'||!phase) && advance>.0008 && s.progress<1.09){
-      if(t>=nextGrain) {
-        const force=clamp(advance/dt*.8+s.accent*.65)
-        grain(.13+.21*force,.66*Math.sin(s.progress*15+s.z),random(.7,1.05)+.26*s.progress,random(.14,.28))
-        nextGrain=t+random(.064,.126)*(1.3-.45*force)
+  function frame(s,branches,dt,phase){
+    const previous=front, oldSeal=seal
+    front=s.progress
+    seal=s.seal
+    if(!ice || !allowed() || context.state!=='running') return
+    const ahead=lead()
+    if(phase==='play' && front>previous){
+      // During a syllable the smoothed leading edge can cross multiple
+      // rows in one frame. Sound only the strongest new whorl.
+      const reach=front+(front-previous)*Math.min(3,ahead/dt)
+      let bud
+      for(const b of branches){
+        if(b.row<=lastRow || b.at>reach) continue
+        lastRow=b.row
+        if(b.at>=previous && (!bud || b.len*b.w>bud.len*bud.w)) bud=b
       }
+      const force=clamp(s.pulse*.83+s.accent*.85)
+      if(!bud || force<.15) return
+      const size=1-Math.exp(-16*Math.sqrt(bud.w*bud.len))
+      const rate=1.22-.39*size
+      const pan=Math.sin(bud.row*Math.PI/3-s.z)*bud.y
+      const level=(.24+.32*size)*(.5+.5*bud.speech)*(.58+.42*force)
+      play((bud.row%4)*.12,.096/rate,level,pan,rate)
     }
-    if(s.seal>.05 && before.seal<=.05){
-      grain(.39,pan,random(.74,.92),.54,random(2.81,2.91))
-      ring(pitch*random(.976,1.024),.049,pan,3.4)
-    }
-    if(s.seal>.68 && before.seal<=.68) ring(pitch*random(1.86,2.04),.014,-pan,1.66)
-    if(phase || s.progress<1.1 || s.seal>0 || speed<.089) return
-    const force=clamp(speed*.56)
-    travel+=Math.min(.17,speed*dt)
-    if(t>=nextGrain){
-      grain(.079+.164*force,pan,.49+force*.38,.29,random(.77,2.64))
-      nextGrain=t+random(.09,.17)
-    }
-    // A rotating edge catches the light at six angles per revolution.
-    const facet=p=>Math.floor((p.z+.64*p.x-.43*p.y)*3/Math.PI)
-    if(t>=nextRing && (facet(s)!==facet(before) || travel>.78)){
-      ring(pitch*random(1.54,2.12),.005+.009*force,pan,random(1.5,2.34))
-      travel=0
-      nextRing=t+random(.235,.34)
+    // ice.frag places the crest at seal * 1.49 - .22. Follow it from
+    // the nucleus to radius 1, ending before the final still hold.
+    const arrival=.22/1.49-ahead/.62
+    if(phase==='settle' && seal>0 && oldSeal<=Math.max(0,arrival) && seal>arrival){
+      const duration=.62/1.49
+      play(.48,duration,.56,.26*Math.cos(s.z),.46/duration,true)
     }
   }
   return {mode,frame,
+    ready(){
+      wake()
+      if(!muted && loading && !ice) return Promise.race([loading,new Promise(resolve=>setTimeout(resolve,900))])
+    },
     prepare(){wake()},
     get drainMs(){
       if(!context) return 0
@@ -186,7 +164,7 @@ export function createFrost(button, canvas) {
     },
     player(){
       wake(true)
-      return {context,output,onStop:()=>{
+      return {context,output,lead,onStop:()=>{
         lastSound=Math.max(lastSound,context.currentTime+.01)
       }}
     },

@@ -291,7 +291,7 @@ export async function createStage(canvas,{onFrame,onMotion,onHidden,onLost,onRes
       if(gift) state.seal=clamp((opening-.51)/.281,0,1)
       if(opening===1) endOpening()
     }
-    onMotion(state,recipe,dt)
+    onMotion(state,scene.branches,dt)
     scene.draw(state)
     // A settled, reduced-motion view has no animated background, camera
     // or sparkles. Draw again only after input, resize, or a mode change.
