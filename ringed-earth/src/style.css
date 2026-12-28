@@ -112,7 +112,6 @@ p {margin:0 0 12px;line-height:1.6;color:#fffbf1dc}
 }
 .options button[aria-pressed=true] {color:var(--gold)}
 .options small {font-size:12px;font-weight:400;opacity:.72;font-variant-numeric:tabular-nums}
-.latitude {margin-top:8px;border-top:1px solid #fff2;padding-top:15px}
 .popover label {display:flex;justify-content:space-between;font-size:13px;font-weight:460}
 .popover output {font-variant-numeric:tabular-nums;color:var(--gold)}
 .slider {appearance:none;width:100%;height:34px;display:block;margin:4px 0 0;cursor:ew-resize}
@@ -186,34 +185,53 @@ p {margin:0 0 12px;line-height:1.6;color:#fffbf1dc}
   background:none;box-shadow:none;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;
 }
 .popover.scrubbing .options {opacity:0}
-.latitude,.date-slider {position:relative;isolation:isolate}
-.scrubbing .latitude {border-color:transparent}
-.scrubbing .latitude::before,.scrubbing .date-slider::before {
-  content:"";position:absolute;inset:-1px -18px -18px;border-radius:17px;background:#0d1526de;z-index:-1;
+.date-slider {position:relative;isolation:isolate}
+.scrubbing .date-slider::before {
+  content:"";position:absolute;inset:-18px;border-radius:17px;background:#0d1526de;z-index:-1;
 }
-.scrubbing .date-slider::before {top:-18px}
-#guide {
-  position:absolute;top:1px;left:8px;line-height:18px;font-size:12px;
-  pointer-events:none;color:var(--soft);letter-spacing:.008em;
+#guide,#discovery {
+  position:absolute;left:50%;transform:translateX(-50%);top:calc(var(--ceiling) + 14px);
+  text-align:center;font-size:13px;font-weight:470;text-shadow:0 1px 5px #081026,0 1px 14px #081026;
 }
-#glimpse {
-  position:absolute;bottom:var(--floor);left:50%;transform:translateX(-50%);
-  font-size:17px;font-weight:510;letter-spacing:.075em;font-variant-numeric:tabular-nums;
-  text-shadow:0 1px 5px #030816,0 1px 13px #030816;pointer-events:none;
-  opacity:0;transition:opacity .32s ease;
+#discovery {width:min(380px,75vw);padding:10px 15px;border-radius:14px;background:#091320c9;line-height:1.45}
+#solar {position:absolute;top:2px;left:8px;font-size:12px;color:var(--ink);font-weight:490}
+#solar.right {left:auto;right:8px}
+.latitude {
+  position:absolute;right:calc(var(--edge) - 6px);top:48%;transform:translateY(-50%);
+  display:flex;align-items:center;flex-direction:column;gap:4px;width:62px;
+  font-size:12px;font-weight:510;text-shadow:0 1px 4px #08142b,0 0 10px #08142b;
+  filter:drop-shadow(0 1px 3px #0006)
 }
-#glimpse.visible {opacity:1;transition-duration:.2s}
-#interface.idle,#interface.exploring {opacity:0}
-#interface.idle {transition-duration:.62s}
-#interface.exploring {transition-duration:.22s}
-#interface:is(.idle,.exploring) * {pointer-events:none}
-main:has(#interface.idle) #sky:not(:active) {cursor:none}
-main:has(#glimpse.visible) #sky {cursor:ew-resize}
-@media (max-width:390px), (max-height:540px) and (orientation:landscape) {
-  #guide {font-size:11px}
+.latitude svg {width:57px;stroke-width:1.2}
+#latitude {color:var(--gold);font-variant-numeric:tabular-nums}
+.meridian {height:clamp(128px,23vh,238px);display:flex;flex-direction:column;justify-content:space-between;
+  position:relative;width:60px;margin-top:3px}
+.meridian button {width:24px;height:32px;font-size:11px;text-shadow:inherit}
+#lat {position:absolute;writing-mode:vertical-lr;direction:rtl;right:-2px;top:9px;height:calc(100% - 18px);
+  width:40px;margin:0;cursor:ns-resize;touch-action:none}
+#lat::-webkit-slider-runnable-track {width:2px;height:100%;background:#fff9}
+#lat::-webkit-slider-thumb {margin:0 0 0 -6px;width:14px;height:14px;box-shadow:0 1px 5px #02061b80}
+#lat::-moz-range-track {width:2px;height:100%}
+#interface.exploring {opacity:.25;transition-duration:.18s}
+#interface.exploring * {pointer-events:none}
+@media (max-width:790px) {
+  #guide,#discovery {top:calc(var(--ceiling) + 53px)}
+  .latitude {right:4px;top:45%;font-size:11px}
+  #interface:has(.popover:not([hidden])) .latitude {visibility:hidden}
+  .latitude svg {width:46px}
+  .meridian {height:clamp(118px,18vh,172px)}
+  #solar {font-size:11px}
 }
-@media (max-height:540px) and (max-width:700px) {
-  #guide {display:none}
+@media (max-height:540px) {
+  .latitude {top:45%;gap:1px}
+  .latitude svg {display:none}
+  .meridian {height:clamp(96px,32vh,139px)}
+  #guide,#discovery {top:16px;width:36vw;font-size:11px}
+  #solar {font-size:10px}
+}
+@media (max-width:395px), (min-width:791px) and (max-width:895px), (max-height:540px) and (max-width:875px) {
+  #solar {font-size:0}
+  #solar::before {content:"Solar time";font-size:11px}
 }
 @media (max-width:355px) {
   .headline {font-size:23px}

@@ -25,6 +25,10 @@ vec3 acquaAlta(vec3 base, vec3 d, vec2 xy, float wet) {
   vec2 capillary = texture(grain,plane*vec2(.107,.278)-flow*.83).xy-.5;
   vec2 wave = sin(plane.y*vec2(13.1,39.)+plane.x*vec2(4.,-7.)-seconds*vec2(2.4,4.7)+swell);
   vec2 slope = .009*swell+.015*wind+.011*capillary+.0025*wave;
+  // The kiosk shelters the water immediately in front of it. Reduce
+  // capillary chop there so the reflected roof keeps a continuous edge.
+  float shelter = smoothstep(6610.,6710.,xy.x)*(1.-smoothstep(6960.,7050.,xy.x));
+  slope *= 1.-.69*shelter;
   slope.x *= .48;
   if (dropCount>0) slope += wake(plane);
   vec3 n = normalize(vec3(slope.x*aim.z+slope.y*aim.w,1.,slope.y*aim.z-slope.x*aim.w));
@@ -52,9 +56,12 @@ vec3 acquaAlta(vec3 base, vec3 d, vec2 xy, float wet) {
   float nearPost = 1.-smoothstep(81.,108.,abs(x-5302.));
   float rightPost = 1.-smoothstep(58.,70.,abs(x-7085.));
   float cabin = smoothstep(6670.,6740.,x)*(1.-smoothstep(6955.,7020.,x));
-  float shift = .284*nearPost+.194*rightPost+.194*cabin;
+  // Do not interpolate depth across the cabin silhouette. That
+  // stretched a narrow strip of roof over the full height of the hut.
+  float shift = .284*nearPost+.194*rightPost;
+  if (cabin>0.) shift=.194;
   vec2 at = vec2(x,2048.-atan(depth-shift)*1303.797);
-  vec4 obj = textureLod(land,(at-vec2(left,1440.))/vec2(4096.,1536.),1.15);
+  vec4 obj = textureLod(land,(at-vec2(left,1440.))/vec2(4096.,1536.),1.15+1.21*cabin);
   float opacity = obj.a;
   if (nearPost+rightPost+cabin > 0.) {
     // Limit the near layer to the upright and its ornate crown.
