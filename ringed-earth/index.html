@@ -10,7 +10,7 @@
   </head>
   <body>
     <main>
-      <canvas id="sky" aria-label="View of Earth with Saturn-like rings. Drag sideways to move time. Shift-drag or use two fingers to look around. Scroll or pinch to zoom."></canvas>
+      <canvas id="sky" aria-label="View of Earth with Saturn-like rings. Drag sideways to move time or vertically to change latitude. Shift-drag or use two fingers to look around. Scroll or pinch to zoom."></canvas>
       <div id="glimpse" aria-hidden="true"></div>
       <div id="status" role="status" hidden>Opening the sky…</div>
       <noscript>Turn on JavaScript to explore the sky.</noscript>
@@ -48,7 +48,7 @@
               <svg viewBox="0 0 24 24" class="pause"><path d="M7.25 5.5v13m9.5-13v13"/></svg>
             </button>
             <div class="ruler">
-              <span id="guide" aria-hidden="true">Drag the sky to move time</span>
+              <span id="guide" aria-hidden="true">Drag ↔ time　 ↕ latitude</span>
               <output id="time" for="hours"></output>
               <canvas id="dial" aria-hidden="true"></canvas>
               <input id="hours" type="range" min="0" max="1439" step="1" aria-label="Local solar time" />
@@ -85,10 +85,10 @@
         <section class="popover" id="about" aria-label="About this sky" hidden>
           <h1>What if Earth had<br/>Saturn’s rings?</h1>
           <p>These bands of ice orbit above the equator. From there, they’d look like a fine line. Near either pole they’d disappear below the horizon.</p>
-          <p>After sunset, Earth’s shadow crosses the ice. In winter, the rings cast a shadow of their own.</p>
+          <p>After sunset, Earth’s shadow crosses the ice. In winter, the rings cast a shadow of their own. The geometry is calculated. Colour, brightness and the high water are imagined.</p>
           <button class="moment" id="shadow">Watch Earth’s shadow <span aria-hidden="true">→</span></button>
           <button class="moment" id="gap">See the Sun cross a gap <span aria-hidden="true">→</span></button>
-          <div class="help">Drag the sky sideways to move time. Shift-drag or use two fingers to look around. Pinch or scroll to zoom. Tap the sky for controls, or the planet to hide the rings.</div>
+          <div class="help">Drag sideways to move time or up and down to change latitude. Shift-drag or use two fingers to look around. Pinch or scroll to zoom. Tap the sky for controls, or the planet to hide the rings.</div>
         </section>
       </div>
     </main>

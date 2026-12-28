@@ -1,13 +1,18 @@
 import { DEG, clamp, wrap } from './astronomy.js'
-import { framing } from './projection.js'
+import { framing, waterPoint } from './projection.js'
 import { atPlace } from './places.js'
 
-export function camera(canvas, state, ui, reduced) {
+export function camera(canvas, state, ui, reduced, splash) {
   const pointers = new Map()
   const aspect = () => innerWidth/innerHeight
   const getFrame = () => framing(innerWidth,innerHeight,goal.zoom)
   let origin, pinching, ignoreTap = false, tapped = false, mode
   let goal = {pan:state.pan,pitch:state.pitch,zoom:state.zoom}
+  function touchWater(e) {
+    if (reduced || !['venice','harbour','ocean'].includes(state.site.id)) return
+    const point = waterPoint(state,innerWidth,innerHeight,e.clientX,e.clientY)
+    if (point) splash(point)
+  }
   let initial = true
   let priorAspect = aspect()
   function limits() {
@@ -21,13 +26,18 @@ export function camera(canvas, state, ui, reduced) {
     const {pan,pitch,zoom} = atPlace(state.site,aspect())
     goal = {pan,pitch,zoom}
     limits()
-    if (intro && !reduced) Object.assign(state,{pan:pan+1.8,pitch:pitch-1.6,zoom:zoom*.968})
+    if (intro && !reduced) {
+      // Pull back from the spire to reveal the second arch in the water.
+      const quay = state.site.id==='venice'
+      Object.assign(state,quay ? {pan:pan-(aspect()<.8?2:11),pitch:6.3,zoom:zoom*1.39}
+                               : {pan:pan+1.8,pitch:pitch-1.6,zoom:zoom*.968})
+    }
   }
   function position(e) {
     return {x:e.clientX,y:e.clientY}
   }
   function startPoint(p) {
-    return {...p,...goal,...getFrame(),hour:state.hour}
+    return {...p,...goal,...getFrame(),hour:state.hour,latitude:state.latitude}
   }
   function pinch() {
     const [a,b] = pointers.values()
@@ -55,6 +65,7 @@ export function camera(canvas, state, ui, reduced) {
       tapped = true
       origin = startPoint(position(e))
       mode = e.button===2 || e.shiftKey ? 'look' : null
+      if (!mode && !ignoreTap) touchWater(e)
     } else if (pointers.size===2) beginLook()
   })
   canvas.addEventListener('pointermove',e=>{
@@ -71,12 +82,20 @@ export function camera(canvas, state, ui, reduced) {
         if (Math.hypot(dx,dy)<6) return
         // Lock the gesture once. A slight vertical drift while moving the
         // Sun must never tilt the camera, even after crossing midnight.
-        mode ??= Math.abs(dx)>Math.abs(dy) ? 'time' : 'look'
+        mode ??= Math.abs(dx)>Math.abs(dy) ? 'time' : 'latitude'
         ui.gesture(mode)
         tapped = false
       }
-      if (mode==='time') ui.seek(wrap(origin.hour+6*dx/innerWidth,24),first)
-      else moveLook(origin,e.clientX,e.clientY)
+      if (mode==='time') {
+        ui.seek(wrap(origin.hour+6*dx/innerWidth,24),first)
+        touchWater(e)
+      } else if (mode==='latitude') {
+        // The same swipe must undo the previous one, even across zero.
+        const side = Math.sign(state.site.lat)
+        const latitude = clamp(origin.latitude+side*dy*68/innerHeight,-90,90)
+        ui.lift(Math.abs(latitude)<.46 ? 0 : latitude)
+        touchWater(e)
+      } else moveLook(origin,e.clientX,e.clientY)
     }
   })
   function end(e) {
@@ -107,7 +126,7 @@ export function camera(canvas, state, ui, reduced) {
     limits()
   })
   function step(dt) {
-    const gain = reduced?1:1-Math.exp(-dt*(initial?1.4:pointers.size?23:12))
+    const gain = reduced?1:1-Math.exp(-dt*(initial?1.23:pointers.size?23:12))
     for (const prop of ['pan','pitch','zoom']) {
       const difference = goal[prop]-state[prop]
       state[prop] += Math.abs(difference)<.0001 ? difference : difference*gain

@@ -5,7 +5,7 @@ export async function opening(page,folder) {
   const url = 'http://127.0.0.1:5201/'
   const shot = name=>page.screenshot({path:path.join(folder,name+'.jpg'),quality:94,scale:'css'})
   const readClock = ()=>page.locator('#time').textContent()
-  const ready = ()=>page.waitForFunction(()=>document.querySelector('#city')?.textContent==='Johannesburg',null,{timeout:10000})
+  const ready = ()=>page.waitForFunction(()=>document.querySelector('#city')?.textContent==='Venice',null,{timeout:10000})
   await page.addInitScript(()=>{
     if (location.search) return
     const clear = CanvasRenderingContext2D.prototype.clearRect
@@ -116,11 +116,11 @@ export async function opening(page,folder) {
   await page.waitForTimeout(540)
   assert.ok(before>0)
   assert.equal(await count(),before,'Reduced motion still issued draw calls at rest')
-  assert.equal(await readClock(),'19:06')
+  assert.equal(await readClock(),'21:06')
   await shot('reduced')
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(120)
-  assert.equal(await readClock(),'19:21')
+  assert.equal(await readClock(),'21:21')
   const after = await count()
   assert.ok(after>before)
   await page.waitForTimeout(160)

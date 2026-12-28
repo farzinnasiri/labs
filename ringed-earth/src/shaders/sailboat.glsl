@@ -2,7 +2,7 @@
 // below the hull may reach the same plane after hitting the moving water.
 uniform vec4 vessel; // sin and cos of bearing, heave, roll
 uniform float pixelMetres;
-const float DISTANCE = 307.;
+const float DISTANCE = 143.;
 const float EYE = 2.2;
 vec3 boatSpace(vec3 ray) {
   return vec3(ray.x*vessel.y-ray.z*vessel.x, ray.y, dot(ray.xz,vessel.xy));
@@ -39,9 +39,18 @@ vec3 sloop(vec3 scene, vec2 q, float reflection) {
   vec3 cloth = mix(vec3(.026,.034,.064),vec3(.48,.53,.58),lit);
   cloth += vec3(.21,.084,.013)*twilight;
   cloth *= (x<.3 ? .78 : 1.)*(.92+.08*cos(x*2.35));
+  // Backlit panels follow the cut of each sail. The seam becomes
+  // narrower as it runs up toward the head.
+  float panel = fract(y*.88+.071*x+.018*x*x);
+  float seam = smoothstep(.47-.6*pixel,.5,abs(panel-.5));
+  float rim = 1.-smoothstep(.0,.13+pixel,-min(a,b));
+  float golden = exp(-24.*abs(dot(sun.xz,vec2(vessel.y,-vessel.x))))*twilight;
+  cloth *= (1.-.19*seam)*(.92+.08*cos(panel*TAU));
+  cloth += vec3(1.,.51,.155)*(.145*rim*lit+golden*.8);
   vec3 boat = mix(scene,wood,hull);
   boat = mix(boat,cloth*.67,hull*edge);
-  boat = mix(boat,dark,lines);
+  float ports = smoothstep(.45,.52,abs(fract(x*.96)-.5))*(1.-smoothstep(.075,.17,abs(y-1.42)));
+  boat = mix(boat,dark,max(lines,hull*ports));
   boat = mix(boat,cloth,sail);
   float nightLight = 1.-smoothstep(-.065,.047,sun.y);
   nightLight *= (1.-smoothstep(4.,7.,abs(q.x)))*(1.-smoothstep(13.,14.7,q.y));
@@ -54,7 +63,7 @@ vec3 sloop(vec3 scene, vec2 q, float reflection) {
 
 vec3 drawBoat(vec3 scene,vec3 d,vec3 reflection) {
   vec3 view = boatSpace(d);
-  if (abs(view.x)>.07 || view.z<.99 || d.y>.045 || d.y<-.12) return scene;
+  if (abs(view.x)>.125 || view.z<.98 || d.y>.10 || d.y<-.12) return scene;
   float t = DISTANCE/view.z;
   vec2 q = vec2(view.x*t,EYE+view.y*t);
   if (q.y>=0.) return sloop(scene,q,0.);

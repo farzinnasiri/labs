@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { atPlace, places } from '../src/places.js'
 import { DEG, clamp } from '../src/astronomy.js'
-import { framing } from '../src/projection.js'
+import { framing, waterPoint } from '../src/projection.js'
 
 const aspects = [.44,.56,1,1.2,1.44,1.6,1.8,2.4,3]
 
@@ -36,4 +36,17 @@ test('Unprojected frame edges stay inside the 180° plate at all terrain elevati
     assert.ok(reach<=89.9,`yaw ${reach} at aspect ${aspect}, zoom ${zoom}`)
     assert.ok(bottom>=-40.7,`bottom ${bottom}°`)
   }
+})
+
+test('A tap stays on the same spot in the water after a camera turn', ()=>{
+  const state = {...atPlace(places[0]),pan:0,pitch:0}
+  const {fx,fy} = framing(1440,900,state.zoom)
+  assert.equal(waterPoint(state,1440,900,720,341),null)
+  const [x,z] = waterPoint(state,1440,900,720,720)
+  assert.equal(x,0)
+  assert.ok(Math.abs(z-1/(fy*.3)) < 1e-8)
+  state.pan = 12
+  const dx = -2*Math.tan(6*DEG)
+  const [a,b] = waterPoint(state,1440,900,1440*(.5+dx/fx),900*(.5+.3*(1+.25*dx*dx)))
+  assert.ok(Math.hypot(a-x,b-z)<1e-8)
 })

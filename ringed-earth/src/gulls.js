@@ -15,9 +15,9 @@ export function gulls(gl, program) {
   gl.uniform1i(u.land,4)
   return function draw(seconds,frame) {
     const {sunHeight,opacity,yaw,tilt,lens,fx,fy,width,height} = frame
-    const light = smooth(-.145,-.046,sunHeight)*opacity
+    const light = smooth(-.206,-.125,sunHeight)*opacity
     if (light<.01) return
-    const now = wrap(seconds+9,29)-9
+    const now = wrap(seconds+10.5,29)-9
     if (now>18) return
     const cosY = cos(yaw), sinY = sin(yaw), cosT = cos(tilt), sinT = sin(tilt)
     const exposure = smooth(-.05,.49,sunHeight)

@@ -24,6 +24,7 @@ export async function motion(page,folder) {
     }
     await page.keyboard.press('Space')
   }
+  await page.evaluate(()=>window.rings.setView({hour:20.13}))
   await page.click('#play')
   await follow('dusk',[20.16,20.33,20.58,20.84,21.14,21.49,21.93,22.55,23.2,23.81])
   await page.click('#about-button')

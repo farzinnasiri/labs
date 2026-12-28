@@ -154,7 +154,7 @@ export function controls(state,actions,quiet=false) {
     clearTimeout(idleTimer)
     guide.hidden = true
     ui.classList.toggle('exploring', !!kind)
-    glimpse.classList.toggle('visible',kind==='time' && !hidden)
+    glimpse.classList.toggle('visible',(kind==='time' || kind==='latitude') && !hidden)
     if (!kind && !hidden) ui.classList.add('idle')
   }
   // An idle interface remains keyboard reachable. Explicitly hiding the
@@ -196,7 +196,7 @@ export function controls(state,actions,quiet=false) {
     hidden = value
     ui.inert = value
     ui.classList.toggle('hidden',value)
-    glimpse.classList.toggle('visible',dragging==='time' && !hidden)
+    glimpse.classList.toggle('visible',(dragging==='time' || dragging==='latitude') && !hidden)
     wake()
   }
   function togglePlay(value=!playing) {
@@ -306,6 +306,7 @@ export function controls(state,actions,quiet=false) {
     const day = Math.round(state.day)
     dial.draw(hour,dialVisible)
     if (dragging==='time') glimpse.textContent = $('time').textContent
+    if (dragging==='latitude') glimpse.textContent = 'Latitude  ·  '+formatAngle(latitude)
     if (previous.site !== site || previous.latitude !== latitude) {
       $('city').textContent = site.name
       const moved = Math.abs(latitude - site.lat) > .05
@@ -338,6 +339,10 @@ export function controls(state,actions,quiet=false) {
   }
   return {
     sync,clean,togglePlay,open,wake,gesture,
+    lift(value) {
+      if (playing) togglePlay(false)
+      actions.latitude(value,false)
+    },
     seek(value,first) {
       if (playing) togglePlay(false)
       actions.sky(value,first)

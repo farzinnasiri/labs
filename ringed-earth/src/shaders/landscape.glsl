@@ -1,4 +1,21 @@
 uniform sampler2D reflectedSky;
+uniform vec3 drops[5];
+uniform int dropCount;
+
+// A moving packet of capillary waves. Its slope perturbs the reflected
+// direction, so a disturbance carries the actual sky and lights with it.
+vec2 wake(vec2 p) {
+  vec2 slope = vec2(0.);
+  for (int i=0;i<dropCount;i++) {
+    vec2 delta = p-drops[i].xy;
+    float age = seconds-drops[i].z;
+    float radius = length(delta);
+    float path = radius-age*1.17;
+    float band = exp(-path*path*14.-age*1.75)*smoothstep(0.,.066,age);
+    slope += .135*band*cos(path*38.)*delta/max(.025,radius);
+  }
+  return slope;
+}
 
 // At grazing angles a pixel sees more variation in elevation than azimuth.
 // Sample the combined radiance at a continuous roughness, with two softer
@@ -45,7 +62,8 @@ vec3 ground(vec3 rgb, vec3 ray, vec2 xy) {
   if (site == 2) {
     c *= vec3(.91,.97,1.05);
     float mist = smoothstep(3860.,4660.,xy.x) * (1.-smoothstep(2052.,2075.,xy.y));
-    c = mix(c, clamp(c*.88 - .122,0.,1.),mist);
+    c = mix(c, clamp(c*.91 - .21,0.,1.),mist);
+    c *= mix(vec3(1.),vec3(.85,.96,1.025),mist*daylight);
   }
   vec3 albedo = pow(max(c,vec3(.0)),vec3(2.16));
   float facing = dot(ray.xz,sun.xz);
@@ -62,14 +80,38 @@ vec3 ground(vec3 rgb, vec3 ray, vec2 xy) {
     color += water*(ambient*.12 + nearDusk*vec3(.2,.07,.042))*(.94+.06*sin(2.*seconds+xy.y));
   }
   float horizon = exp(-abs(y)*18.);
+  if (site == 2) horizon *= .52;
+  if (site == 0) {
+    // The white tower and limewashed gable pick up a cool ambient fill.
+    float tower = 1.-smoothstep(41.,65.,abs(xy.x-5051.));
+    float cottage = smoothstep(4730.,4880.,xy.x)*(1.-smoothstep(5230.,5461.,xy.x));
+    float pool = exp(-.000186*dot(xy-vec2(4958.,1971.),xy-vec2(4958.,1971.)));
+    color += albedo*night*(vec3(.029,.086,.164)*max(tower,cottage*.51)
+      *(1.-smoothstep(1990.,2051.,xy.y)) + vec3(.77,.324,.09)*pool);
+  }
   if (site == 1) horizon *= 1.-.65*daylight;
   color += vec3(.002,.003,.006) + horizon * (vec3(.024,.037,.057)*daylight + vec3(.04,.023,.023)*nearDusk);
+  if (site == 1) {
+    // Reflected blue skylight and small pools of sodium light separate
+    // the cross-bracing of the gondola piers from the distant island.
+    float near = smoothstep(2043.,2075.,xy.y)*(1.-smoothstep(2198.,2236.,xy.y));
+    float late = (1.-daylight);
+    color += albedo*vec3(.027,.121,.257)*late*(.24+.76*near);
+    float spots = exp(-abs(xy.x-5380.)*.017) + exp(-abs(xy.x-5713.)*.017)
+                + exp(-abs(xy.x-6075.)*.017) + .43*exp(-abs(xy.x-6785.)*.005);
+    color += vec3(1.,.44,.095)*albedo*late*1.12*spots*near;
+    color *= mix(vec3(1.),vec3(1.09,1.052,.885),daylight);
+  }
   return color + reflectedIce(albedo,ray,xy);
 }
 
 vec3 lantern(vec2 delta, float intensity, float scale) {
   float d = length(delta)*scale;
-  return vec3(1.,.49,.182)*intensity*(3.52/(.36+d*d)+.051*exp(-d*.14));
+  // Faint diffraction from the lens iris remains visible around a
+  // clipped lamp. Keep its long spikes much dimmer than the glass.
+  vec2 offset = abs(delta)*scale;
+  float spike = exp(-min(offset.x,offset.y)*6.7-d*.29);
+  return vec3(1.,.455,.127)*intensity*(3.12/(.19+d*d)+.065*exp(-d*.16)+.28*spike);
 }
 
 uniform vec4 beaconAxis;
@@ -106,17 +148,33 @@ vec3 lights(vec2 xy,vec3 ray,float coverage) {
     c += lantern(xy-vec2(4958.,1971.),.41,.2);
   }
   if (site == 1 && xy.y > 1460.) {
-    c += lantern(xy-vec2(5302.,1780.),1.41,.148);
-    c += lantern(xy-vec2(5231.,1868.),1.13,.147);
-    c += lantern(xy-vec2(5373.,1856.),1.13,.147);
-    
-    c += lantern(xy-vec2(7085.,1875.),1.2,.21);
-    c += lantern(xy-vec2(7043.,1928.),.93,.23);
-    c += lantern(xy-vec2(7124.,1938.),.93,.23);
-    c += lantern(xy-vec2(6103.,1984.),.48,.29);
-    c += lantern(xy-vec2(5749.,1982.),.48,.29);
-    c += lantern(xy-vec2(5425.,1985.),.48,.29);
+    // Outside their pool of light these lamps contribute less than
+    // a display level. Limit the expensive glass and diffraction work.
+    if (abs(xy.x-5302.)<510. && xy.y<2250.) {
+      c += lantern(xy-vec2(5302.,1780.),1.41,.148);
+      c += lantern(xy-vec2(5231.,1868.),1.13,.147);
+      c += lantern(xy-vec2(5373.,1856.),1.13,.147);
+    }
+    if (abs(xy.x-7085.)<360. && xy.y<2230.) {
+      c += lantern(xy-vec2(7085.,1875.),1.2,.21);
+      c += lantern(xy-vec2(7043.,1928.),.93,.23);
+      c += lantern(xy-vec2(7124.,1938.),.93,.23);
+    }
+    if (abs(xy.y-1984.)<185. && abs(xy.x-5764.)<520.) {
+      c += lantern(xy-vec2(6103.,1984.),.48,.29);
+      c += lantern(xy-vec2(5749.,1982.),.48,.29);
+      c += lantern(xy-vec2(5425.,1985.),.48,.29);
+    }
     c *= smoothstep(1460.,1650.,xy.y);
+    // Warm glass panes retain their cool metal caps and filigree.
+    if (xy.y<1920. && xy.y>1740. && abs(xy.x-5302.)<105.) {
+      vec3 glass = textureLod(land,(xy-vec2(left,1440.))/vec2(4096.,1536.),0.).rgb;
+      float pane = smoothstep(.5,.85,glass.r)*coverage;
+      vec2 top = xy-vec2(5302.,1780.);
+      vec2 arm = vec2(abs(top.x)-71.,top.y-82.+6.*sign(top.x));
+      float lens = min(length(top/vec2(24.,30.)),length(arm/vec2(21.,28.)));
+      c += vec3(1.55,.47,.064)*pane*(1.-smoothstep(.76,1.24,lens));
+    }
   }
   return c*dusk;
 }
@@ -145,6 +203,10 @@ vec3 reflectionRay(vec3 d, out vec2 f) {
   vec2 wave = vec2(dot(p,vec2(1.3,4.7)),dot(p,vec2(-2.2,7.3)));
   wave = sin(wave+seconds*vec2(-2.2,-2.8)+2.4*swell);
   f += vec2(wave.x-wave.y,wave.x+wave.y) * vec2(.0018,.0032)*smoothstep(.032,.118,v);
+  if (dropCount>0) {
+    vec2 ripple = wake(localFrame(d).xz/v);
+    f += mat2(aim.z,-aim.w,aim.w,aim.z)*ripple;
+  }
   vec3 ray = reflect(d,normalize(vec3(f.x,1.,f.y)));
   ray.y = max(.001,ray.y);
   return ray;
@@ -187,5 +249,9 @@ vec3 water(vec3 reflectance, vec3 d, vec3 ray, vec2 pos, vec2 f) {
   float grazing = 1.-clamp(.5*length(ray-d),0.,1.);
   float fresnel = site==3 ? .044+.925*pow(grazing,5.) : .25+.77*pow(grazing,4.);
   vec3 deep = mix(vec3(.001,.007,.015),vec3(.016,.095,.134),daylight);
+  if (site==2) {
+    deep = mix(deep,vec3(.001,.117,.141),daylight);
+    reflectance *= mix(vec3(1.),vec3(.66,.93,1.),daylight);
+  }
   return mix(deep,reflectance,min(1.,fresnel))*(1.+f.y*2.);
 }

@@ -5,7 +5,7 @@ import { createServer } from 'node:http'
 import { extname, join, relative, sep } from 'node:path'
 import { chromium } from 'playwright-core'
 
-const prefix = '/exhibits/ringed-earth/'
+const prefix = '/ringed-earth/'
 const url = 'http://127.0.0.1:5201' + prefix
 const mime = {
   '.html':'text/html; charset=UTF-8', '.webp':'image/webp', '.js':'text/javascript',
@@ -46,7 +46,7 @@ try {
   })
   page.on('response',resp=>{if(resp.status()>=400) errors.push(resp.url())})
   const sites = [
-    ['', 'Johannesburg'], ['venice','Venice'], ['cape','Seal Point'],
+    ['', 'Venice'], ['venice','Venice'], ['cape','Seal Point'],
     ['harbour','Sterkfontein'], ['ocean','Open ocean'], ['bridge','Johannesburg'],
   ]
   for (const [id,title] of sites) {
@@ -68,6 +68,9 @@ try {
     if (!id) {
       const quiet = ()=>page.locator('#interface').evaluate(el=>+getComputedStyle(el).opacity===0)
       assert.ok(await quiet())
+      await page.waitForFunction(()=>+getComputedStyle(document.querySelector('#interface')).opacity===1,null,{timeout:5500})
+      assert.match(await page.locator('#guide').textContent(),/latitude/)
+      await page.waitForFunction(()=>+getComputedStyle(document.querySelector('#interface')).opacity===0,null,{timeout:5600})
       await page.touchscreen.tap(188,312)
       await page.waitForFunction(()=>+getComputedStyle(document.querySelector('#interface')).opacity===1)
       await page.setViewportSize({width:844,height:390})

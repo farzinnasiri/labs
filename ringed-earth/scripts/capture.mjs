@@ -1,3 +1,4 @@
+import { water } from './check-water.mjs'
 import { inputTiming } from './check-input-timing.mjs'
 import { recovery } from './check-recovery.mjs'
 import { travel } from './check-travel.mjs'
@@ -40,7 +41,7 @@ const scenes = {
 
 try {
   browser = await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=metal']})
-  const page = await browser.newPage({viewport:{width:+process.env.WIDTH||1440,height:+process.env.HEIGHT||900},deviceScaleFactor:2,hasTouch:args.has('--smoke')})
+  const page = await browser.newPage({viewport:{width:+process.env.WIDTH||1440,height:+process.env.HEIGHT||900},deviceScaleFactor:2,hasTouch:args.has('--smoke') || args.has('--water')})
   page.on('console',msg=>{
     if (msg.type()==='error' || msg.text().includes('GL_INVALID')) errors.push(msg.text())
     if (['error','warning'].includes(msg.type())) console.log(msg.type(),msg.text().slice(0,800))
@@ -63,13 +64,14 @@ try {
     const ext=gl.getExtension('WEBGL_debug_renderer_info')
     return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'Unknown GPU'
   }))
+  if (args.has('--water')) await water(page,folder)
   if (args.has('--travel')) await travel(page,folder)
   if (args.has('--smoke')) await interactions(page,folder)
   if (args.has('--input')) await inputTiming(page,folder,summary)
   if (args.has('--motion')) await motion(page,folder)
   if (args.has('--layout')) await layout(page,folder)
   if (args.has('--recovery')) await recovery(page,folder)
-  const shots = ['--input','--recovery','--travel','--opening','--smoke','--motion','--layout'].some(flag=>args.has(flag)) ? [] : process.env.SCENES ? JSON.parse(process.env.SCENES) : scenes.first
+  const shots = ['--water','--input','--recovery','--travel','--opening','--smoke','--motion','--layout'].some(flag=>args.has(flag)) ? [] : process.env.SCENES ? JSON.parse(process.env.SCENES) : scenes.first
   let hidden = false
   for (const [name,{viewport,...opts}] of shots) {
     if (viewport) {

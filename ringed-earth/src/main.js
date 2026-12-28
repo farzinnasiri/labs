@@ -11,7 +11,7 @@ const params = new URLSearchParams(location.search)
 const inspect = params.has('inspect')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const opening = !params.has('site') && !reduced && !inspect
-const startPlace = places.find(p=>p.id === (params.get('site') || 'bridge')) || places[4]
+const startPlace = places.find(p=>p.id === (params.get('site') || 'venice')) || places[0]
 const state = atPlace(startPlace,innerWidth/innerHeight)
 let render, ready = false, previous = 0, seconds = 0, raf = 0, info
 let auto = false, lost = false, targetRing = 1, still = null, scrub = null
@@ -28,12 +28,11 @@ function travel(property,to,duration) {
   }
 }
 
-// Ease through ten minutes of dusk, then stay at the overpass. The cars,
-// clouds and stars keep moving in real time. A first gesture takes over
-// at the current exposure, without waiting for the arrival to finish.
+// Follow Earth's shadow across the campanile as dusk deepens.
+// The first gesture takes over at the current exposure.
 if (opening) {
-  state.hour -= 1/6
-  travel('hour',startPlace.hour,4.4)
+  state.hour = 20.51
+  travel('hour',startPlace.hour,2.95)
   for (const type of ['pointerdown','keydown','wheel']) {
     window.addEventListener(type,()=>trips.delete('hour'),{once:true,capture:true,passive:true})
   }
@@ -79,7 +78,7 @@ const ui = controls(state,{
   shadow:()=>changePlace(places[0],{day:172,hour:20.55}),
   gap:()=>changePlace(places[1],{day:172,hour:14.03}),
 },opening)
-const look = camera(canvas,state,ui,reduced)
+const look = camera(canvas,state,ui,reduced,point=>render?.splash(point,seconds))
 look.home(!inspect)
 
 function tick(t) {
@@ -178,6 +177,14 @@ async function start() {
   status.hidden = true
   document.getElementById('interface').classList.remove('loading')
   if (!opening) ui.wake()
+  // Let first-time visitors see the two drag directions after the reveal.
+  // Never bring the interface back over an active gesture or recording.
+  else if (trips.has('hour')) {
+    const hint = setTimeout(()=>ui.wake(),3400)
+    for (const type of ['pointerdown','keydown','wheel']) {
+      window.addEventListener(type,()=>clearTimeout(hint),{once:true,capture:true,passive:true})
+    }
+  }
   if (inspect) {
     window.rings = {
       setView, state, details:()=>info,

@@ -15,3 +15,20 @@ export function framing(width,height,zoom) {
   const minPitch = Math.max(-8,Math.atan(fy*.5-.84)/DEG)
   return {fx,fy,maxPan,minPitch,maxPitch:76}
 }
+
+// Unproject a tap onto the horizontal water plane, in eye heights.
+// Use the landscape frame so ripples stay put as the viewer turns.
+export function waterPoint(state,width,height,x,y) {
+  const {fx,fy,minPitch,maxPitch,maxPan} = framing(width,height,state.zoom)
+  const elevation = clamp(state.pitch,minPitch,maxPitch)
+  const shift = clamp(elevation,-7,15), tilt = (elevation-shift)*DEG
+  const pan = (state.site.left ? clamp(state.pan,-maxPan,maxPan) : state.pan)*DEG
+  const dx = (x/width-.5)*fx
+  const dy = (.5-y/height)*fy+Math.tan(shift*DEG)
+  const dz = 1-dx*dx*.25
+  const down = -dy*Math.cos(tilt)-dz*Math.sin(tilt)
+  if (down<.055) return null
+  const forward = dy*Math.sin(tilt)+dz*Math.cos(tilt)
+  return [(dx*Math.cos(pan)+forward*Math.sin(pan))/down,
+          (forward*Math.cos(pan)-dx*Math.sin(pan))/down]
+}

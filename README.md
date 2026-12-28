@@ -4,7 +4,7 @@ Things to play with in a browser. They live at [labs.farzin.space](https://labs.
 
 | | |
 | --- | --- |
-| [![Ringed Earth](ringed-earth/screenshots/johannesburg.jpg)](ringed-earth) | **[Ringed Earth](ringed-earth)**<br>What our sky would look like if Earth had Saturn's rings.<br>[Open it](https://labs.farzin.space/ringed-earth/) |
+| [![Ringed Earth](ringed-earth/screenshots/venice.jpg)](ringed-earth) | **[Ringed Earth](ringed-earth)**<br>What our sky would look like if Earth had Saturn's rings.<br>[Open it](https://labs.farzin.space/ringed-earth/) |
 | [![Sun in Your Hands](sun-in-your-hands/screenshots/sunset.jpg)](sun-in-your-hands) | **[Sun in Your Hands](sun-in-your-hands)**<br>Drag the Sun across a valley and watch the light follow.<br>[Open it](https://labs.farzin.space/sun-in-your-hands/) |
 | [![Ocean Cube](ocean-cube/screenshots/tilt.jpg)](ocean-cube) | **[Ocean Cube](ocean-cube)**<br>A small ocean in a glass box. Tilt it, freeze it, shake it.<br>[Open it](https://labs.farzin.space/ocean-cube/) |
 | [![Watching Eye](watching-eye/screenshots/eye.jpg)](watching-eye) | **[Watching Eye](watching-eye)**<br>An eye that notices you.<br>[Open it](https://labs.farzin.space/watching-eye/) |

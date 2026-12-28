@@ -7,9 +7,11 @@ import path from 'node:path'
 export async function inputTiming(page,folder,summary) {
   const {width,height}=page.viewportSize()
   const results=[]
-  async function measure(name,selector,start,end,field) {
+  async function measure(name,selector,start,end,field,axis="x",cross=.3) {
     const box = await page.locator(selector).boundingBox()
-    const point = u=>[box.x+box.width*u,box.y+box.height*(selector==='#sky'?.3:.5)]
+    const point = u=>axis==='y' ?
+      [box.x+box.width*cross,box.y+box.height*u] :
+      [box.x+box.width*u,box.y+box.height*(selector==='#sky'?cross:.5)]
     await page.mouse.move(...point(start))
     await page.mouse.down()
     await page.waitForTimeout(120)
@@ -33,6 +35,8 @@ export async function inputTiming(page,folder,summary) {
     results.push(result)
   }
   await measure('Venice sky','#sky',.114,.706,'hour')
+  await measure('Across high water','#sky',.706,.114,'hour','x',.76)
+  await measure('Lift the arch','#sky',.64,.1,'latitude','y',.52)
   await page.keyboard.press('5')
   await page.waitForFunction(()=>window.rings.state.site.id==='bridge')
   await page.waitForTimeout(660)

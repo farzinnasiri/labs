@@ -1,4 +1,5 @@
 import { framing } from './projection.js'
+import quay from './shaders/quay.glsl?raw'
 import traffic from './shaders/traffic.glsl?raw'
 import { beacon } from './beacon.js'
 import { createRingshine, ringSun } from './ringshine.js'
@@ -72,7 +73,7 @@ export function createRenderer(canvas, measure = false) {
     powerPreference:'high-performance',
   })
   if (!gl) throw Error('This sky needs WebGL 2. Enable hardware acceleration or try a newer browser.')
-  const sceneShader = view.replace('#include sky',sky).replace('#include ringshine',shineShader).replace('#include landscape',landscape).replace('#include sailboat',sailboat).replace('#include traffic',traffic)
+  const sceneShader = view.replace('#include sky',sky).replace('#include quay',quay).replace('#include ringshine',shineShader).replace('#include landscape',landscape).replace('#include sailboat',sailboat).replace('#include traffic',traffic)
   let standard, air, environment, drawGulls, overpass, overpassJob
   const half = gl.getExtension('EXT_color_buffer_float') != null
   const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE)
@@ -128,6 +129,10 @@ export function createRenderer(canvas, measure = false) {
     const passes = await Promise.all([
       program(gl,sceneShader), program(gl,atmosphere),
       program(gl,reflection.replace('#include sky',sky)), program(gl,birdFragment,birdVertex),
+      // Link alongside image decoding. A cold compile during the first
+      // switch to Johannesburg can drop several frames on Metal. Keep
+      // the other scenes available if this optional program fails.
+      prepareBridge().catch(()=>null),
     ])
     standard = passes[0]
     air = passes[1]
@@ -139,8 +144,8 @@ export function createRenderer(canvas, measure = false) {
     bindScene(standard)
     bindScene(environment)
   }
-  // The highway program is prepared only on demand. Other sites pay
-  // neither its compilation cost nor its per-pixel register pressure.
+  // Share the program between startup, direct links and later visits.
+  // Separating it keeps traffic out of the water shader's register budget.
   function prepareBridge() {
     if (!overpassJob) {
       const source = sceneShader.replace('#version 300 es','#version 300 es\n#define BRIDGE')
@@ -196,6 +201,7 @@ export function createRenderer(canvas, measure = false) {
         texture(7)
         dissolveStart = null
       }
+      count = 0
       texture(4,image?{image,mips:true}:undefined)
       texture(6,lights?{image:lights,mips:true}:undefined)
       texture(10,relief?{image:relief}:undefined)
@@ -205,6 +211,17 @@ export function createRenderer(canvas, measure = false) {
       lights?.close()
       relief?.close()
     }
+  }
+
+  // Most recent drops first. A held drag leaves a short wake instead of
+  // submitting a new wave on every coalesced pointer event.
+  const drops = new Float32Array(5*3)
+  let count = 0
+  function splash([x,z],seconds) {
+    if (count && seconds-drops[2]<.085) return
+    drops.copyWithin(3,0,12)
+    drops.set([x,z,seconds])
+    count = Math.min(count+1,5)
   }
 
   const timer = measure && gl.getExtension('EXT_disjoint_timer_query_webgl2')
@@ -263,12 +280,12 @@ export function createRenderer(canvas, measure = false) {
       gl.uniform1f(u.ringAmount,ringAmount)
       gl.uniform1f(u.seconds,seconds)
       gl.uniform1i(u.site,site.index)
-      gl.uniform1f(u.cloudOffset,site.cloud)
+      gl.uniform2f(u.cloudOffset,site.cirrus??site.cloud,site.cloud)
     }
 
     // The blurred environment doesn't depend on camera pose. Only update it
     // for a changed sky or when the slow cloud motion becomes perceptible.
-    if (site.id!=='cape' && site.id!=='bridge' && (reflected.hour!==hour || reflected.day!==day ||
+    if (site.id!=='cape' && (reflected.hour!==hour || reflected.day!==day ||
         reflected.site!==site || reflected.latitude!==latitude ||
         reflected.ringAmount!==ringAmount || Math.abs(seconds-reflected.seconds)>.135)) {
       useSky(environment)
@@ -299,6 +316,11 @@ export function createRenderer(canvas, measure = false) {
         dissolveStart = null
       }
     }
+    if (main===standard) {
+      while (count && seconds-drops[count*3-1]>1.9) count--
+      gl.uniform1i(u.dropCount,count)
+      if (count) gl.uniform3fv(u['drops[0]'],drops)
+    }
     gl.uniform1f(u.dissolve,dissolve)
     gl.uniform2f(u.viewport,fx,fy)
     gl.uniform4f(u.aim,Math.cos(yaw),Math.sin(yaw),Math.cos(photoYaw),Math.sin(photoYaw))
@@ -317,11 +339,11 @@ export function createRenderer(canvas, measure = false) {
       gl.uniform4fv(u.beaconOptics,beam.optics)
     }
     if (site.id==='ocean') {
-      const vessel = photoYaw-.093+.049*Math.sin(seconds*.038)
+      const vessel = photoYaw+.038+.053*Math.sin(seconds*.038)
       const heave = .12*Math.sin(1.47*seconds)+.046*Math.cos(2.26*seconds)
       const heel = .054*Math.cos(1.09*seconds)+.022*Math.sin(1.53*seconds)
       gl.uniform4f(u.vessel,Math.sin(vessel),Math.cos(vessel),heave,heel)
-      gl.uniform1f(u.pixelMetres,307*.72*fy/height)
+      gl.uniform1f(u.pixelMetres,143*.72*fy/height)
     }
     gl.drawArrays(gl.TRIANGLES,0,3)
     if (site.id==='venice') drawGulls(seconds,{
@@ -340,5 +362,5 @@ export function createRenderer(canvas, measure = false) {
     }
   }
 
-  return {draw,preparePrograms,loadSky,loadSite,gpuTimes,gl,half}
+  return {draw,splash,preparePrograms,loadSky,loadSite,gpuTimes,gl,half}
 }

@@ -118,6 +118,22 @@ vec3 traffic(vec3 road, vec2 xy, float darkness) {
   float approach = step(.0,bearing);
   vec2 lamp = ground*(1.-.666/eyeHeight);
   if (ground.x<1.6 || ground.x>20.7 || ground.y<7. || ground.y>234.) return road;
+  // Thin film of rain on the highway. Break up the reflection on the
+  // coarse tarmac. The road drops by 3.7% towards the vanishing point.
+  vec2 headingAxis = vec2(.868*aim.w-.496*aim.z,.868*aim.z+.496*aim.w);
+  vec2 crossAxis = vec2(headingAxis.y,-headingAxis.x);
+  vec2 apart = ground*vec2(sign(bearing),1.);
+  vec3 roadRay = normalize(vec3(apart.x,-eyeHeight-.037*ground.y,ground.y));
+  vec3 grit = textureLod(grain,apart*vec2(.19,.084),1.1).rgb-.5;
+  vec3 uneven = textureLod(grain,apart*vec2(.019,.003),.13).rgb-.5;
+  vec3 slope = normalize(vec3(grit.x*.15,1.,.037+.23*grit.y+.094*uneven.y));
+  vec3 mirror = reflect(roadRay,slope);
+  vec3 dir = vec3(0.,max(.004,mirror.y),0.);
+  dir.xz = headingAxis*mirror.z + crossAxis*mirror.x;
+  vec3 streaks = filteredSky(dir,dir.y);
+  float wet = smoothstep(.07,.20,dip)*(1.-smoothstep(17.,20.5,ground.x))*smoothstep(1.7,3.8,ground.x);
+  float glaze = (.15+.075*uneven.z+.32*grit.x)*wet*(1.-.86*daylight);
+  road = road*(1.-wet*.45)+streaks*glaze*vec3(.52,.72,1.);
   // Every cell has its own trail, finish and offset. A lane has a single
   // speed, so a car can never pass through the car ahead.
   float stripe = (ground.x*.912-2.88)/3.565;
@@ -187,7 +203,11 @@ vec3 traffic(vec3 road, vec2 xy, float darkness) {
   float shine = (abs(ground.x-lateral)-.644)/spread;
   float beam = exp(-.48*shine*shine-lead*lead*.0104) * smoothstep(-.55,1.55,lead);
   float rough = textureLod(grain,ground*vec2(.107,.027),.75).x;
-  road += signal*beam*darkness*(.018+.12*approach)*(.58+.67*rough);
+  road += signal*beam*darkness*(.04+.165*approach)*(.58+.67*rough);
+  float smear = (abs(ground.x-lateral)-.68+grit.x*.47)/(.16+.002*z);
+  float shineLength = lead-1.3;
+  float sheen = exp(-.71*smear*smear-.018*shineLength*shineLength);
+  road += signal*darkness*sheen*wet*(.33+.94*rough)*(.68+grit.z);
 
   float width = .092+.0007*z;
   float front = .17+.0044*z+.000047*z*z;
@@ -200,7 +220,7 @@ vec3 traffic(vec3 road, vec2 xy, float darkness) {
   float tail = end*.269;
   float glow = exp(-cone*cone-max(0.,tail)*max(0.,tail));
   float falloff = exp(-max(along,0.)*.83/trail)*(1.-smoothstep(.46,1.07,along/trail));
-  float exposure = mix(.011,1.99,darkness)*sharp;
+  float exposure = mix(.011,2.77,darkness)*sharp;
   float strength = 1.23*streak*falloff+.135*glow*falloff+tip*1.56;
   return mix(background,road+signal*strength*exposure,fade);
 }
@@ -241,7 +261,7 @@ vec3 bridge(vec3 color,vec3 photo,vec3 maps,vec2 xy) {
       vec3 bulb = mix(vec3(1.,.85,.74),vec3(.93,1.14,1.6),phase);
       warmth *= mix(vec3(1.),bulb,interior);
     }
-    vec3 windows = warmth*1.96*maps.r*maps.r;
+    vec3 windows = warmth*2.93*maps.r*maps.r;
     vec3 spill = vec3(1.,.504,.185)*1.03*maps.b*maps.b*photo.g*photo.g;
     color += bulbs*dusk + windows*lit + spill*mix(fill,lit,.14);
   }

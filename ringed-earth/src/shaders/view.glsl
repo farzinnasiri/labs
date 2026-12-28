@@ -12,7 +12,6 @@ uniform sampler2D land;
 uniform sampler2D lightMap;
 uniform sampler2D lastScene;
 uniform float dissolve;
-uniform sampler2D grain;
 
 #include sky
 #include ringshine
@@ -21,6 +20,7 @@ uniform sampler2D grain;
 #include traffic
 #else
 #include sailboat
+#include quay
 #endif
 
 void main() {
@@ -73,16 +73,26 @@ void main() {
   rgb += lights(pos,d,photo.a);
   if (site == 1) {
     float dusk = 1.-smoothstep(-.105,.033,sun.y);
-    rgb += vec3(1.,.51,.18) * dusk * (emission.r*emission.r*2.35 +
-      emission.b*emission.b*photo.a*photo.g*photo.g*.66);
+    rgb += vec3(1.,.51,.18) * dusk * (emission.r*emission.r*5.6 +
+      emission.b*emission.b*photo.a*photo.g*photo.g*1.35);
+    if (pos.y>2070.) {
+      float wet = tide(pos);
+      if (wet>.001) rgb = acquaAlta(rgb,d,pos,wet);
+    }
   }
 #endif
   float vig = dot(uv-.5,uv-.5);
-  rgb *= 1.03 - .69*vig;
-  rgb = 1.-exp(-rgb*1.15);
+  rgb *= 1.14 - .94*vig;
+  // Cool shadows, a neutral white point and a soft shoulder keep the
+  // pale sunlit B ring distinct from the dusty inner strands.
+  float value = dot(rgb,vec3(.22,.69,.09));
+  rgb *= mix(vec3(.83,.97,1.065),vec3(1.),smoothstep(.0,.173,value));
+  // Filmic toe and a gently compressed shoulder retain narrow ice lanes.
+  vec3 x = max(vec3(0.),rgb);
+  rgb = (x*(1.85*x+.59))/(x*(1.69*x+1.36)+.52);
   rgb = pow(max(rgb,vec3(0.)),vec3(.4545));
-  rgb = mix(vec3(dot(rgb,vec3(.23,.66,.11))),rgb,1.09);
-  rgb = .014 + rgb * (1.01 + .11 * (1.-rgb) * (2.*rgb-1.));
+  rgb = mix(vec3(dot(rgb,vec3(.23,.66,.11))),rgb,1.108);
+  rgb = .009 + rgb * (.992 + .19 * (1.-rgb) * (2.*rgb-1.));
   rgb += (texelFetch(grain,ivec2(gl_FragCoord.xy)&255,0).w-.5)*.007;
   if (dissolve>0.) rgb = mix(rgb,textureLod(lastScene,uv,0.).rgb,dissolve);
   outColor = vec4(rgb,1.);
