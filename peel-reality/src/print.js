@@ -27,8 +27,8 @@ export function glyphs() {
 }
 
 export async function equationAtlas() {
-  const H = 160, [c, g] = canvas(H * 16, H * 24), hMax = Math.max(...equations.map((e) => e.h)), wMax = Math.max(...equations.map((e) => e.w));
-  const k = Math.min((H * 0.94) / hMax, (H * 15.6) / wMax), widths = new Float32Array(24).fill(1);
+  const H = 144, [c, g] = canvas(H * 16, H * 28), hMax = Math.max(...equations.map((e) => e.h)), wMax = Math.max(...equations.map((e) => e.w));
+  const k = Math.min((H * 0.94) / hMax, (H * 15.6) / wMax), widths = new Float32Array(28).fill(1);
   g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height);
   await Promise.all(equations.map(async (e, i) => {
     const im = new Image(); im.src = 'data:image/svg+xml,' + encodeURIComponent(e.svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace(/(xmlns="[^"]*" )(.*?)xmlns="[^"]*"/, '$1$2')); await im.decode();
@@ -42,7 +42,7 @@ export function sourceTexture(shaders, world, teapot) {
   const clean = (t) => t.replace(/[^\x20-\x7e]+/g, ' ').replace(/ {2,}/g, ' '), cut = (t, a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i + a.length); if (i < 0 || j < 0) throw new Error('source passage not found: ' + a); return clean(t.slice(i, j)); };
   const look = (m) => cut(shaders, `if (m == ${m}`, 'else if (m =='), geo = (a, b) => cut(world, a, b), last = cut(shaders, 'else if (m == 14)', '  return o;');
   const revolve = geo('const revolve', 'const curve'), petals = geo('const branch', '  const m = add(vase'), tubes = geo('const tube', 'const basis');
-  const parts = [look(0) + geo('put(MAT.table', '\n'), look(1) + geo('const archPoint', '  const lip'), look(2) + geo('export function bezierPatch', '// Catmull') + clean(teapot.slice(teapot.indexOf('export const POINTS'))), look(3) + geo('  const cup =', '  // Lemons') + revolve, look(4) + geo('put(MAT.tea', '\n'), look(5) + geo('const lemonAt', '  lemonAt('), look(6) + geo('if (cut) put', '\n'), look(7) + geo('  const vase', '  // Bougain') + revolve, look(8) + petals, look(9) + petals, look(10) + tubes, look(11) + geo('export function curtain', 'const bern'),
+  const parts = [look(0) + geo('put(MAT.table', '\n'), look(1) + geo('const archPoint', '  const lip'), look(2) + geo('export function bezierPatch', '// Catmull') + clean(teapot.slice(teapot.indexOf('export const POINTS'))), cut(shaders, 'vec3 teaGlass', '`;') + geo('  const cup =', '  // Lemons'), cut(shaders, 'export const STEAM_FS', '`;') + geo('put(MAT.tea', '\n'), look(5) + geo('const lemonAt', '  lemonAt('), look(6) + geo('if (cut) put', '\n'), look(7) + geo('  const vase', '  // Bougain') + revolve, look(8) + petals, look(9) + petals, look(10) + tubes, look(11) + geo('export function curtain', 'const bern'),
     cut(shaders, 'vec3 seaNormal', '`;') + cut(shaders, 'if (m == 12) {', '#ifdef') + geo('put(MAT.sea', '\n'), cut(shaders, '} else if (m == 13) {', '#ifdef') + geo('const ridge', '  ridge('), last + petals, look(1) + geo('put(MAT.sill', '\n'), cut(shaders, 'export const SKY =', '`;')];
   const s = parts.map((p) => p + ' ').join(''), h = Math.ceil(s.length / 1024), d = new Uint8Array(1024 * h).fill(32); for (let i = 0; i < s.length; i++) d[i] = s.charCodeAt(i);
   const lengths = parts.map((p) => p.length + 1), starts = []; lengths.reduce((a, l, i) => ((starts[i] = a), a + l), 0);

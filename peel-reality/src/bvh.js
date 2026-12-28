@@ -1,7 +1,7 @@
 // Bounding volume hierarchy over the room's triangles (surface area heuristic, 12 bins).
 // The baker walks it on the CPU; the page uploads it as a texture and walks it per pixel for reflections.
 export function buildBVH(W) {
-  const n = W.inside / 3, P = W.pos, ids = new Uint32Array(n), cen = new Float32Array(n * 3);
+  const n = W.solid / 3, P = W.pos, ids = new Uint32Array(n), cen = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { ids[i] = i; for (let c = 0; c < 3; c++) cen[i * 3 + c] = (P[i * 9 + c] + P[i * 9 + 3 + c] + P[i * 9 + 6 + c]) / 3; }
   const box = [], node = []; // node: [left/first, count]
   const build = (a, b) => {

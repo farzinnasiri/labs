@@ -17,10 +17,10 @@ const T = [
   String.raw`f=0.17\sin(44u+1.1\sin 3v)`,
   String.raw`+\,0.07\sin(83u+2v+2)`,
   String.raw`+\,0.12\,(1-v)\sin(17u-1.3t+3v)`,
-  String.raw`h(\mathbf x,t)=\sum_{k}a_k\sin(\mathbf k_k\!\cdot\mathbf x+\omega_k t+\varphi_k)`,
+  String.raw`h(\mathbf x,t)=\sum_{k}\tfrac{0.11\,a_k}{|\mathbf k_k|}\,e^{\sin(\mathbf k_k\cdot\mathbf x_k+\omega_k t+\varphi_k)-1}`,
   String.raw`\omega_k=0.55\sqrt{9.8\,|\mathbf k_k|}`,
   String.raw`x=(2u-1)\,w(v)`,
-  String.raw`w(v)=0.52\,s\,\sin^{0.8}(\pi v^{0.72})+0.004`,
+  String.raw`w(v)=0.5\,s\,\sin^{1.15}(\pi v^{0.6})+0.003`,
   String.raw`(x-0.95)^2+(y-1.75)^2=2.75^2`,
   String.raw`E(\mathbf x)=\tfrac1\pi\int_{\Omega}L(\omega)\cos\theta\,d\omega`,
   String.raw`E_{\odot}=L_{\odot}\,V(\mathbf x)\max(\mathbf n\cdot\mathbf s,\,0)`,
@@ -31,6 +31,9 @@ const T = [
   String.raw`{}+0.2\cos^9\!\pi v)`,
   String.raw`{}\times(1+0.012\sin 10\pi u)`,
   String.raw`n=0.35+0.4\sum_{k=0}^{4}0.52^k\sqrt{\sin^2(3\cdot 2.03^k u+\varphi_k(v))+0.03}`,
+  String.raw`r(h)=0.355+0.055\sin(5.2h-0.35)+0.12\,h^6`,
+  String.raw`n_1\sin\theta_1=n_2\sin\theta_2`,
+  String.raw`T=e^{-\sigma d}`,
 ];
 const adaptor = liteAdaptor(); RegisterHTMLHandler(adaptor);
 const doc = mathjax.document('', { InputJax: new TeX({ packages: AllPackages }), OutputJax: new SVG({ fontCache: 'none' }) });

@@ -1,6 +1,6 @@
 // A small WebGL2 layer. No engine underneath: everything drawn on screen goes through these calls.
 export let gl;
-export const caps = {};
+export const caps = {}, shared = {}; // shared: uniforms every program may ask for
 
 export function initGL(canvas) {
   gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
@@ -52,7 +52,7 @@ export function program(name, vs, fs) {
   return {
     name,
     ready,
-    use(...sets) { ready(); gl.useProgram(p); for (const s of sets) this.set(s); return this; },
+    use(...sets) { ready(); gl.useProgram(p); this.set(shared); for (const s of sets) this.set(s); return this; },
     set(values) { for (const k in values) { const f = table[k]; if (f) f(values[k]); } return this; },
   };
 }
