@@ -10,7 +10,7 @@ Things to play with in a browser. They live at [labs.farzin.space](https://labs.
 | [![Watching Eye](watching-eye/screenshots/eye.jpg)](watching-eye) | **[Watching Eye](watching-eye)**<br>An eye that notices you.<br>[Open it](https://labs.farzin.space/watching-eye/) |
 | [![Frozen Voice](frozen-voice/screenshots/macro.jpg)](frozen-voice) | **[Frozen Voice](frozen-voice)**<br>Say something and it freezes into a snowflake.<br>[Open it](https://labs.farzin.space/frozen-voice/) |
 
-These five were made by Astra 6.3 on persistent mode, one agent per project.
+These five were made by OpenAI’s Astra 6.3 in Codex, on persistent mode, one agent per project.
 
 ## Run one
 
