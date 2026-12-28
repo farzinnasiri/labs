@@ -146,6 +146,10 @@ export class OceanSound {
     )
       return
     this.playing = true
+    const { outputLatency = 0, baseLatency = 0 } = this.context
+    // The edits take another 8–13 ms to reach the audible attack. Keep
+    // prediction short enough for someone to catch the falling cube.
+    this.field.motion.contactLead = Math.min(0.06, outputLatency + baseLatency + 0.011)
     const t = this.context.currentTime
     this.mix.fade(true, t)
     for (const { cue, when } of this.pending) {
@@ -158,11 +162,12 @@ export class OceanSound {
     if (!this.context || this.failed || this.muted || this.hidden || document.hidden) return
     if (this.playing) {
       try {
-        this.mix.event(...cue, this.context.currentTime + 0.004)
+        this.mix.event(...cue, this.context.currentTime + (cue[0] === 'land' ? 0.001 : 0.004))
       } catch {
         this.disable()
       }
-    } else {
+    } else if (cue[0] !== 'land') {
+      // Never replay an impact after a slow download or device interruption.
       this.pending.push({ cue, when: performance.now() })
       if (this.pending.length > 4) this.pending.shift()
     }

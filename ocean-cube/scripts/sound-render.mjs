@@ -6,8 +6,10 @@ export async function renderScene(mode) {
   const { constructor: Mix, buffer } = sound.mix
   const Field = sound.field.constructor
   sound.pause()
+  // The recorder has no physical output queue to compensate.
+  motion.contactLead = 0
   const idle = mode.startsWith('idle')
-  const duration = idle ? 128 : 32
+  const duration = idle ? 128 : 35
   const rate = idle ? 24000 : 48000
   const context = new OfflineAudioContext(2, duration * rate, rate)
   const mix = new Mix(context, buffer, 74121)
@@ -28,22 +30,28 @@ export async function renderScene(mode) {
     (kind, strength, pan) => {
       event = { kind, at: now, strength, pan, clips: [] }
       cues.push(event)
-      mix.event(kind, strength, pan, now + 0.004)
+      mix.event(kind, strength, pan, now + (kind === 'land' ? 0.001 : 0.004))
       event = null
     },
     439213,
   )
   const dt = 1 / 60
   const track = {
-    23: () => {
+    14: () => {
       motion.drag = { x: 0, y: 0, dist: 0 }
     },
-    124: () => {
+    58: () => {
       motion.drag = null
     },
-    210: () => motion.tap(0.463, 0.311),
-    284: () => motion.tap(0.561, 0.49),
-    366: () => motion.tap(0.447, 0.745),
+    123: () => {
+      motion.drag = { x: 0, y: 0, dist: 0 }
+    },
+    222: () => {
+      motion.drag = null
+    },
+    321: () => motion.tap(0.463, 0.311),
+    381: () => motion.tap(0.561, 0.49),
+    432: () => motion.tap(0.447, 0.745),
     466: () => motion.toggleIce(),
     713: () => motion.tap(0.446, 0.338),
     766: () => motion.tap(0.554, 0.267),
@@ -52,6 +60,7 @@ export async function renderScene(mode) {
     1300: () => motion.toggleIce(),
     1539: () => motion.toggleIce(),
     1750: () => motion.toggleLight(),
+    1788: () => motion.shake(),
   }
   mix.fade(true, 0)
   for (let frame = 0; frame < duration * 60; frame++) {
@@ -59,10 +68,11 @@ export async function renderScene(mode) {
     if (!idle) {
       track[frame]?.()
       if (motion.drag) {
-        const a = Math.min(1, (frame - 23) / 22)
-        motion.drag.x = 0.48 * Math.sin((a * Math.PI) / 2)
-        motion.drag.y = -0.212 * a
-        motion.drag.dist = 301 * a
+        const soft = frame < 123
+        const a = Math.min(1, (frame - (soft ? 14 : 123)) / (soft ? 29 : 22))
+        motion.drag.x = (soft ? -0.064 : 0.48) * Math.sin((a * Math.PI) / 2)
+        motion.drag.y = (soft ? 0.014 : -0.212) * a
+        motion.drag.dist = (soft ? 41 : 301) * a
       }
       motion.update(dt, now)
       engine.update(dt, now)
@@ -186,6 +196,7 @@ export async function renderEvents(seed = 45172) {
     'plates',
     'thaw',
     'whale',
+    'land',
   ]
   const seconds = 4
   const rate = 32000
@@ -227,6 +238,7 @@ export async function renderStress() {
     for (const kind of ['tap', 'lid', 'wall', 'bubbles', 'plates']) mix.event(kind, 1, pan, t)
     if (i === 17 || i === 36 || i === 52) mix.event('crack', 0.98, pan, t)
     if (i === 52) mix.event('break', 1, pan, t)
+    if (i === 52 || i === 66) mix.event('land', 1, pan, t)
     maxVoices = Math.max(maxVoices, mix.voices.length)
   }
   mix.fade(false, 1.94)

@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { chromium } from 'playwright-core'
 import { renderEvents, renderScene, renderStress } from './sound-render.mjs'
+import { checkLanding } from './landing-check.mjs'
 
 const args = process.argv.slice(2)
 const out = args.find((s) => s.startsWith('--out='))?.slice(6) || '.tmp/audio'
@@ -86,6 +87,10 @@ const expected = {
     ['clink', 'clack', 'flake', 'flakelet', 'tinkle'],
   ],
   whale: [['call', 'reply']],
+  land: [
+    ['rest', 'wood', 'oak', 'desk'],
+    ['ping', 'rim'],
+  ],
 }
 await new Promise((ok, fail) => server.on('error', fail).listen(port, host, ok))
 let browser
@@ -173,6 +178,9 @@ try {
   assert.equal(await page.evaluate(() => !!window.__pelagic.sound.context), false)
   assert.equal(await muted(), 'false')
   assert.equal(await page.locator('h1').innerText(), 'OCEAN CUBE')
+  // Compile the wave passes while the download is still deliberately
+  // blocked. Shader warm-up is independent of the short gesture queue.
+  await page.evaluate(() => window.__pelagic.advance(2))
   await page.touchscreen.tap(677, 278)
   result.beforeDownload = await page.evaluate(() => {
     const { frames, sound, advance, water } = window.__pelagic
@@ -330,7 +338,15 @@ try {
       }
     }
     const byKind = (kind) => demo.cues.filter((cue) => cue.kind === kind)
-    assert.equal(byKind('lid').filter((cue) => cue.at < 2.06).length, 1)
+    const landings = byKind('land')
+    console.table(landings.map(({ at, strength, pan, clips }) => ({ at, strength, pan, clip: clips[0].clip })))
+    assert.equal(landings.length, 5)
+    const [soft, hard, rock, ice, shake] = landings
+    assert.ok(soft.at > 1.1 && soft.at < 1.25 && soft.strength < 0.43 && soft.pan > 0)
+    assert.ok(hard.at > 3.85 && hard.at < 4 && hard.strength > 0.9 && hard.pan < 0)
+    assert.ok(rock.at > 4.12 && rock.at < 4.38 && rock.strength < 0.35 && rock.pan > 0)
+    assert.ok(ice.at > 15.85 && ice.at < 16.3 && shake.at > 31 && shake.at < 31.4)
+    assert.equal(byKind('lid').filter((cue) => cue.at < 3.7).length, 1)
     assert.equal(new Set(byKind('crack').map((cue) => cue.clips[0].clip)).size, 2)
     assert.ok(byKind('plates').every((cue) => cue.at > byKind('break')[0].at))
     assert.ok(byKind('thaw').every((cue) => cue.at > 25.65))
@@ -406,6 +422,7 @@ try {
       plates: [0.083, 0.4],
       thaw: [0.024, 0.2],
       whale: [0.024, 0.115],
+      land: [0.31, 0.78],
     }
     for (const { seed, events } of trials) {
       assert.deepEqual(
@@ -429,6 +446,7 @@ try {
     assert.ok(demo.movement.some((m) => m.ice === 1) && demo.movement.some((m) => m.night === 1))
     assert.ok(demo.movement.at(-1).ice === 0)
   }
+  if (args.includes('--sync')) await json('landing', await checkLanding(page, base))
   if (!args.includes('--render-only')) {
     // Invalid audio, unavailable storage and a failed device must each leave
     // the visual simulation interactive and raise no uncaught exceptions.

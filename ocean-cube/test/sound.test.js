@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Water, LEVEL } from '../src/water.js'
+import { Motion } from '../src/motion.js'
 import { SoundField } from '../src/sound/field.js'
 import { bank } from '../src/sound/bank.js'
 
@@ -77,6 +78,86 @@ test('a crest held against the lid knocks only once until it recedes', () => {
     events.map((e) => e.kind),
     ['lid', 'lid'],
   )
+})
+
+// Use the production springs and camera. Browser input and the cost of the
+// wave solver are unnecessary for measuring the desk clearance.
+function desk(fps) {
+  class UnboundMotion extends Motion {
+    bind() {}
+  }
+  const { water, engine } = instrument()
+  water.update = () => {}
+  const media = globalThis.matchMedia
+  globalThis.matchMedia = () => ({ matches: false })
+  const motion = new UnboundMotion(null, water)
+  if (media) globalThis.matchMedia = media
+  else delete globalThis.matchMedia
+  motion.resize(1440, 900)
+  const hits = []
+  let time = 0
+  new SoundField(motion, engine, (kind, gain, pan) => {
+    assert.equal(kind, 'land')
+    hits.push({ gain, pan, gap: motion.lift, time })
+  }, 47)
+  const run = (seconds) => {
+    for (let i = 0; i < Math.round(seconds * fps); i++) {
+      time += 1 / fps
+      motion.update(1 / fps, time)
+    }
+  }
+  return { motion, hits, run }
+}
+
+test('only a real lift can land, and a new grip stops the swing', () => {
+  const { motion, hits, run } = desk(60)
+  run(3)
+  motion.drag = { x: 0.008, y: 0, dist: 5 }
+  run(0.3)
+  motion.drag = null
+  run(1.6)
+  motion.drag = { x: 0.5, y: 0, dist: 330 }
+  run(3)
+  motion.drag = null
+  run(0.1)
+  motion.drag = { x: 0.4, y: 0, dist: 290 }
+  run(2)
+  assert.deepEqual(hits, [])
+  motion.drag = null
+  run(0.3)
+  assert.equal(hits.length, 1)
+  motion.keys.add('ArrowLeft')
+  run(2)
+  assert.equal(hits.length, 1)
+  motion.keys.clear()
+  run(3)
+  assert.equal(hits.length, 2)
+  assert.ok(hits[0].pan < 0 && hits[1].pan > 0)
+  assert.ok(hits[0].gain > hits[1].gain)
+})
+
+test('contact follows speed and tilt, with one quiet opposite-edge return after a steep drop', () => {
+  for (const fps of [20, 30, 60, 90, 120, 144]) {
+    const { motion, hits, run } = desk(fps)
+    motion.drag = { x: -0.05, y: 0, dist: 32 }
+    run(1)
+    motion.drag = null
+    run(2)
+    motion.drag = { x: 0.48, y: -0.212, dist: 330 }
+    run(1)
+    motion.drag = null
+    run(2)
+    motion.shakeTime = 0
+    run(4)
+    assert.equal(hits.length, 4)
+    const [soft, hard, rock, shake] = hits
+    assert.ok(hits.every((hit) => hit.gap <= 0.035))
+    assert.ok(hard.time > 4.18 && hard.time < 4.26)
+    assert.ok(rock.time - hard.time > 0.29 && rock.time - hard.time < 0.4)
+    assert.ok(soft.pan > 0 && hard.pan < 0 && rock.pan > 0)
+    assert.ok(hard.gain > 2.5 * soft.gain && rock.gain < 0.33 * hard.gain)
+    assert.ok(soft.gain < shake.gain && shake.gain < hard.gain)
+  }
 })
 
 test('three taps crack actual ice three times and a break cannot also trigger thaw', () => {

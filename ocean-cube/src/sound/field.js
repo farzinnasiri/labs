@@ -16,6 +16,16 @@ export class SoundField {
     this.nextCall = null
     this.synchronize()
 
+    motion.onLand = ({ lift, tilt, speed, incoming = 0, x = 0, z = 0 }) => {
+      // Combine the short vertical drop with the angular energy of the
+      // incoming edge. A slow return stays soft even after a long hold.
+      const drop = 0.17 * Math.sqrt(lift / 0.113) + 0.18 * clamp(incoming, 0, 1)
+      const swing = 0.57 * (speed / 3.03) ** 0.68 + 0.27 * (tilt / 0.51) ** 0.72
+      const radius = Math.max(0.55, Math.hypot(x, z))
+      const pan = this.position(x / radius, z / radius, -1) * 0.65
+      this.emit('land', Math.min(1.06, drop + swing), pan)
+    }
+
     motion.onWaterTap = (x, z, y) => {
       const pan = this.position(x, z, y)
       const depth = motion.water.height(x, z) - y

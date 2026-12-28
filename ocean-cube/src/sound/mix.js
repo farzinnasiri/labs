@@ -3,6 +3,9 @@ import { clamp, random } from '../math.js'
 
 const wash = ['splash', 'swirl', 'eddy', 'flush']
 const glass = ['knock', 'glass']
+const table = ['oak', 'desk']
+const soft = ['rest', 'wood']
+const glassEdge = ['rim', 'ping']
 const taps = ['pearl', 'drop', 'plip']
 const drops = [...taps, 'bead']
 const chips = ['flake', 'clack', 'clink', 'tinkle', 'flakelet']
@@ -47,6 +50,8 @@ export class OceanMix {
     this.nextUpdate = 0
     this.quietAt = 0
     this.input = gain(context, 1)
+    this.water = gain(context, 1)
+    this.water.connect(this.input)
     this.master = gain(context, 0)
     const limiter = context.createWaveShaper()
     limiter.curve = ceiling
@@ -71,7 +76,7 @@ export class OceanMix {
       const send = gain(context, 0)
       const tone = lowpass(context, 2800)
       const position = context.createStereoPanner()
-      send.connect(tone).connect(position).connect(this.input)
+      send.connect(tone).connect(position).connect(this.water)
       this.layers[name] = { send, tone, position, next: 0 }
     }
   }
@@ -129,7 +134,7 @@ export class OceanMix {
     else {
       const position = c.createStereoPanner()
       position.pan.value = clamp(pan, -0.91, 0.91)
-      envelope.connect(position).connect(this.input)
+      envelope.connect(position).connect(options.output || this.input)
     }
     source.start(t, offset + from)
     source.stop(until)
@@ -197,9 +202,9 @@ export class OceanMix {
     t = Math.max(this.quietAt, t)
     // Keep direct gestures distinct, but bound the number of sources if a
     // pointer or keyboard produces repeated events at machine speed.
-    // The ice simulation already limits cracks to three per sheet. Give
-    // these and the release priority even in a dense splash.
-    const impact = kind === 'crack' || kind === 'break'
+    // The simulation limits cracks to three per sheet and a landing to
+    // two contacts per lift. Keep both audible even in a dense splash.
+    const impact = kind === 'crack' || kind === 'break' || kind === 'land'
     if (this.voices.length > 42) this.voices = this.voices.filter((v) => v.until > t)
     if (!impact && (t - this.last[kind] < 0.051 || this.voices.length > 42)) return
     this.last[kind] = t
@@ -212,9 +217,36 @@ export class OceanMix {
       return list[i]
     }
     const play = (clip, level, speed, delay = 0, cut = 0, spread = 0, options = {}) => {
-      this.voice(clip, t + delay, level * strength, speed, pan + spread, { ...options, cut })
+      const output = kind === 'wall' || kind === 'lid' ? this.water : this.input
+      this.voice(clip, t + delay, level * strength, speed, pan + spread, { ...options, cut, output })
+    }
+    // A hard wave can excite the pane. Even if it reaches the lid too,
+    // leave a little space around the ring and around a table impact.
+    const pane = () => {
+      if (strength < 0.52 || t - this.last.pane < 0.63 || t - this.last.land < 0.26) return
+      this.last.pane = t
+      play(choose(['chink', 'rim']), 0.207, rand(0.66, 0.77), 0, 2850, 0, { length: 0.11 })
     }
     switch (kind) {
+      case 'land': {
+        const firm = strength > 0.46
+        const weight = 1.045 - 0.21 * strength
+        // Briefly make room in the wash for the leading edge of the
+        // impact. Water keeps moving and returns under the glass decay.
+        const water = this.water.gain
+        water.cancelScheduledValues(t)
+        water.setTargetAtTime(0.61, t, 0.005)
+        water.setTargetAtTime(1, t + 0.051, 0.064)
+        const hit = { from: 0.004, attack: 0.0015 }
+        play(choose(firm ? table : soft), 0.83, weight * rand(0.96, 1.04), 0, 2000 + 7600 * strength, 0, hit)
+        // The water damps the glass. Keep the attack and lose the pitched tail.
+        play(choose(glassEdge), 0.158 + 0.077 * strength, rand(0.68, 0.76), 0, 2600 + 4100 * strength, 0, {
+          ...hit,
+          length: 0.064,
+          release: 0.038,
+        })
+        break
+      }
       case 'tap':
         play(choose(taps), 0.36, rand(0.83, 1.18), 0, 9600)
         play('bloop', 0.124, rand(1.02, 1.37), 0.009, 3800)
@@ -228,11 +260,12 @@ export class OceanMix {
         break
       case 'wall':
         play(choose(wash), 0.246, rand(0.83, 1.42), 0, 5100 + strength * 3110)
-        if (strength > 0.64) play(choose(glass), 0.082, rand(0.57, 0.8), 0, 1700)
+        pane()
         break
       case 'lid':
         play('lid', 0.176, rand(0.53, 0.77), 0, 2400)
         play('splash', 0.33, rand(0.83, 1.25), 0.009, 9200)
+        pane()
         break
       case 'drain':
         play(choose(['drain', 'drip']), 0.091, rand(0.68, 1.23), 0, 7300)

@@ -1,6 +1,11 @@
 import * as T from 'three'
 import { sin, cos, clamp, exp, max, min, abs, smooth, mix } from './math.js'
 
+const contactAngles = new T.Euler(0, 0, 0, 'ZXY')
+const contactMatrix = new T.Matrix4()
+const contactBasis = new T.Matrix3()
+const cornerHeight = (m) => (abs(m[1]) + abs(m[4]) + abs(m[7]) - 1) * 0.985
+
 // The camera stays in the room. Transform it into the cube to render the
 // interior in local coordinates; invert again to sample the stationary studio.
 export class Motion {
@@ -26,6 +31,9 @@ export class Motion {
     this.push = new T.Vector2()
     this.drift = new T.Vector2()
     this.flickWait = 0
+    this.carried = false
+    this.fall = null
+    this.contactLead = 0
     this.shakeTime = 10
     this.ripples = Array.from({ length: 4 }, () => new T.Vector4(0, 0, 0, 10))
     this.nextRipple = 0
@@ -87,11 +95,23 @@ export class Motion {
       y *= 0.51 / len
     }
     const hold = !!(drag && drag.dist > 4) || !!burst || !!keys.size
+    if (hold) {
+      // The tap recogniser tolerates a little fingertip travel. Only a
+      // deliberate lift arms a landing, and a new grip catches a rocking cube.
+      this.carried = drag?.dist >= 6 || !!burst || !!keys.size
+      this.fall = null
+    } else if (this.carried) {
+      this.carried = false
+      const tilt = Math.hypot(this.pitch, this.roll)
+      const incoming = -(this.pitch * this.speedX + this.roll * this.speedZ) / max(tilt, 0.05)
+      this.fall = { lift: this.lift, tilt, incoming, speed: 0, rock: false }
+    }
     const rate = hold ? 19 : 10
     const damping = (hold ? 1.55 : 0.86) * rate
     const prevX = this.speedX
     const prevZ = this.speedZ
     const { x: across, y: along } = this.forward
+    const azimuth = this.reduced ? 0 : 0.034 * sin(0.3 * time)
     const n = Math.ceil(dt * 120)
     for (let i = 0; i < n; i++) {
       const h = dt / n
@@ -103,12 +123,12 @@ export class Motion {
       this.yaw += this.speedY * h
       this.lift += ((hold ? 0.113 : 0) - this.lift) * 12 * h
     }
-    const azimuth = this.reduced ? 0 : 0.034 * sin(0.3 * time)
+    if (this.fall && dt) this.checkLanding(azimuth, dt)
     this.rotation.setFromEuler(new T.Euler(this.pitch, this.yaw + azimuth, this.roll, 'ZXY'))
     this.localToRoom.setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(this.rotation))
     const m = this.localToRoom.elements
     const inv = this.rotation.clone().invert()
-    const base = (abs(m[1]) + abs(m[4]) + abs(m[7]) - 1) * 0.985
+    const base = cornerHeight(m)
     this.drift.lerp(new T.Vector2(x * 0.34, y * 0.26), 1 - exp(-dt * (hold ? 11 : 8)))
     this.center.set(
       this.drift.x * along + this.drift.y * across,
@@ -190,6 +210,47 @@ export class Motion {
       this.flickWait = 0.225
     }
     this.water.update(dt, time, -m[1] / m[4] + this.push.x, -m[7] / m[4] + this.push.y)
+  }
+
+  // Follow the same bottom corners as the renderer, just far enough
+  // ahead for the attack to reach the output. Looking at tilt alone can
+  // mistake a mid-air direction change for a landing on diagonal flicks.
+  checkLanding(azimuth, dt) {
+    const fall = this.fall
+    let { pitch, roll, yaw, speedX, speedZ, speedY, lift } = this
+    // One extra frame lets us confirm that the previous pose was a minimum.
+    const lead = this.contactLead + dt
+    const n = Math.ceil(lead * 120)
+    for (let i = 0; i < n; i++) {
+      const h = lead / n
+      speedX -= (100 * pitch + 8.6 * speedX) * h
+      speedZ -= (100 * roll + 8.6 * speedZ) * h
+      speedY -= (100 * yaw + 8.6 * speedY) * h
+      pitch += speedX * h
+      roll += speedZ * h
+      yaw += speedY * h
+      lift -= 12 * lift * h
+    }
+    const tilt = Math.hypot(pitch, roll)
+    const closing = -(pitch * speedX + roll * speedZ) / max(tilt, 1e-6)
+    fall.tilt = max(fall.tilt, tilt)
+    if (closing > fall.speed) {
+      fall.speed = closing
+      fall.x = -speedZ
+      fall.z = speedX
+    }
+    contactAngles.set(pitch, yaw + azimuth, roll)
+    contactBasis.setFromMatrix4(contactMatrix.makeRotationFromEuler(contactAngles))
+    const height = lift + cornerHeight(contactBasis.elements)
+    const turned = fall.descending && height >= fall.height && fall.height < (fall.rock ? 0.045 : 0.095)
+    fall.descending = height < fall.height
+    fall.height = height
+    const level = tilt < 0.002 && lift < 0.009 && fall.speed < 0.085
+    if (lift > 0.035 || !(turned || level)) return
+    if (!fall.rock || fall.speed > 0.08) this.onLand?.(fall)
+    // Only the first rebound of a steep swing can lift the far edge
+    // appreciably. Let it rise before looking for a second approach.
+    this.fall = !fall.rock && fall.speed > 1.65 ? { lift: 0, tilt: 0, speed: 0, rock: true } : null
   }
 
   tap(u, v) {
