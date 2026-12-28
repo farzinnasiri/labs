@@ -10,7 +10,7 @@ An eye that notices you. It follows your pointer, blinks, loses interest and loo
 
 ![Halfway through a blink](screenshots/blink.jpg)
 
-It has quiet sounds too: the click of the light, the brush of its lashes, the room around you. **M** mutes them.
+It has quiet sounds too: the click of the light, the brush of its lashes, a breath as the pupil opens. **M** mutes them.
 
 You can let it use your camera to reflect you, or your microphone so it blinks when you blow. Both are optional and stay on your device.
 

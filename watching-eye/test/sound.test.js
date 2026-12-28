@@ -14,7 +14,7 @@ function setup() {
   const mixer=new EyeMix(ctx,randomSource(3))
   const eye=new Eye({seed:322})
   eye.nextBlink=100
-  mixer.room=mixer.touch=mixer.air=true
+  mixer.touch=mixer.air=true
   mixer.start(eye)
   const cues=[]
   mixer.play=(name,level,rate,pan)=>{
@@ -71,10 +71,10 @@ test('blinks follow both lid movements, quiet eyes emit no other cues',()=>{
   assert.notEqual(strokes[0].cut,strokes[1].cut)
   eye.nextBlink=100
   step(1800)
-  assert.equal(cues.filter(c=>c.name!=='room').length,2)
+  assert.equal(cues.length,2)
 })
 
-test('a gesture sounds once and the mic suppresses sustained sounds',()=>{
+test('a gesture sounds once and the mic suppresses breath and movement',()=>{
   const {eye,mixer,cues,step,lamp}=setup()
   eye.approach(2.5)
   step(110)
@@ -90,7 +90,5 @@ test('a gesture sounds once and the mic suppresses sustained sounds',()=>{
   assert.ok(cues.some(c=>c.name==='lash'))
   assert.ok(cues.every(c=>['down','up','lash'].includes(c.name)))
   mixer.listening(false)
-  step()
-  assert.equal(cues.at(-1).name,'room')
   assert.equal(mixer.active.size,0)
 })

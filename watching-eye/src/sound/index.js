@@ -7,7 +7,7 @@ function readMute() {
   catch { return false }
 }
 
-// Vite emits three lazy, same-origin modules. This keeps connect-src 'none'
+// Vite emits two lazy, same-origin modules. This keeps connect-src 'none'
 // intact for a page with access to a microphone and camera. Decode once.
 async function decode(context, module) {
   const {default:url} = await module
@@ -65,7 +65,7 @@ export class EyeSound {
     if (!available) this.pause()
     else if (this.context) this.unlock()
     // The tiny switch bank can warm only once the eye is fully visible.
-    // The room and breathing stay off the network until the first gesture.
+    // Breathing stays off the network until the first gesture.
     else if (!this.failed && !this.muted) setTimeout(()=>{
       if (this.enabled()) this.prepareTouch()
     },350)
@@ -111,8 +111,7 @@ export class EyeSound {
       if (!touch) throw new Error('Missing touch sounds')
       this.mix.touch = touch
       this.flush()
-      // Decode in sequence so a first press never waits behind the room.
-      this.mix.room = await decode(this.context,import('./window.mp3?inline'))
+      // Decode in sequence so a first press never waits behind the breath.
       this.mix.air = await decode(this.context,import('./air.mp3?inline'))
     } catch { this.disable() }
   }

@@ -8,7 +8,6 @@ const cuts = {
   up: [[1.027,.087],[1.221,.117],[1.485,.088],[1.686,.108]],
   lash: [[1.887,.118],[2.102,.138],[2.354,.118],[2.563,.138],[2.784,.166],[3.035,.175]],
   cloth: [[3.309,.211],[3.621,.356],[4.074,.356],[4.575,.415],[5.165,.334]],
-  room: [[.100,4.980],[5.157,4.420]],
   air: [[.302,1.338],[1.916,1.049],[3.262,.964],[4.574,1.092]],
 }
 
@@ -31,17 +30,9 @@ export class EyeMix {
     this.scene = c.createGain()
     this.scene.connect(this.master)
 
-    this.outside = c.createGain()
-    this.aperture = c.createBiquadFilter()
-    this.aperture.type = 'lowpass'
-    this.aperture.Q.value = -3
-    this.balance = c.createStereoPanner()
-    this.outside.connect(this.aperture).connect(this.balance).connect(this.scene)
-
     // The microphone listens for sustained wind with energy below 585 Hz.
-    // While armed, leave the room to the visitor. Only short switch and
-    // lash sounds remain, attenuated and well above that band. No audio
-    // nodes, streams or detector state are shared with the input graph.
+    // While armed, only short switch and lash sounds remain, attenuated
+    // and well above that band. No audio nodes, streams or detector state are shared with the input graph.
     let output = this.listeningPath = c.createGain()
     output.gain.value = .38
     for (let i=0;i<3;i++) {
@@ -62,7 +53,6 @@ export class EyeMix {
       this.retire(t+.03)
       this.dilating = false
     }
-    this.leavesAt = t
   }
 
   start(eye) {
@@ -76,8 +66,6 @@ export class EyeMix {
     this.moving = this.falling = false
     this.lastClick = this.lastStroke = this.lastBrush = this.lastAir = -10
     this.dilating = false
-    this.leavesAt = t
-    this.outside.gain.value = 0
     ramp(this.master.gain,2.5,t,t<.05 ? .008 : .038)
   }
 
@@ -104,9 +92,8 @@ export class EyeMix {
 
   play(name,level,rate,pan,edge=.006) {
     const c = this.context
-    const outside = name==='room'
-    const buffer = outside ? this.room : name==='air' ? this.air : this.touch
-    if (!buffer || (this.mic && (outside || name==='air' || name==='cloth'))) return 0
+    const buffer = name==='air' ? this.air : this.touch
+    if (!buffer || (this.mic && (name==='air' || name==='cloth'))) return 0
     const [offset,length] = this.pick(name)
     const at = c.currentTime+.002
     const source = c.createBufferSource()
@@ -115,7 +102,7 @@ export class EyeMix {
     const envelope = c.createGain()
     const position = c.createStereoPanner()
     position.pan.value = clamp(pan,-1,1)
-    const target = this.mic ? this.listeningPath : outside ? this.outside : this.scene
+    const target = this.mic ? this.listeningPath : this.scene
     if (name==='cloth') this.cloth = position
     source.connect(envelope).connect(position).connect(target)
     const duration = Math.min(this.mic ? .122 : Infinity, length/rate)
@@ -168,7 +155,6 @@ export class EyeMix {
       this.lastStroke = t
     }
     if (!this.mic) {
-      this.window(eye,t,near,gaze)
       this.hand(eye,t,dt,near)
       this.breathe(eye,t,near)
     }
@@ -178,23 +164,6 @@ export class EyeMix {
     this.lampX = eye.pointer[0]
     this.lampY = eye.pointer[1]
     this.pupil = eye.pupil
-  }
-
-  window(eye,t,near,gaze) {
-    if (!this.room) return
-    // The reflected window moves across the cornea. As the eye turns to
-    // face you, briefly let the outside world drop away.
-    const hush = 1-.64*eye.contact
-    const distance = 1-.51*near
-    const opening = 1-.79*eye.upper
-    this.outside.gain.setTargetAtTime(.083*distance*hush*opening*(1-.18*eye.torch),t,.043)
-    this.aperture.frequency.setTargetAtTime(530+(5300-2250*near)*opening*hush,t,.026)
-    this.balance.pan.setTargetAtTime(-.13+.56*gaze,t,.072)
-    if (t>=this.leavesAt) {
-      const rate = .89+this.random()*.2
-      const length = this.play('room',.92+this.random()*.16,rate,this.random()*.34-.17,1.38)
-      this.leavesAt = t+length-1.6
-    }
   }
 
   hand(eye,t,dt,near) {
