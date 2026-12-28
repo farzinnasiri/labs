@@ -1,4 +1,5 @@
 import './style.css'
+import { Sound } from './sound/index.js'
 import { createRenderer } from './renderer.js'
 import { Drag, FrameBudget, Wake, home } from './motion.js'
 
@@ -9,10 +10,12 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 const budget = new FrameBudget(navigator.deviceMemory <= 4 || navigator.hardwareConcurrency <= 4 ? 1 : 0)
 const drag = new Drag()
 const wake = new Wake()
+const sound = new Sound(drag, wake)
 let renderer, session, request = 0, last = 0, time = 0
 let lost = false, used = false, resizeNeeded = true
 
 function interact() {
+  sound.unlock(true)
   used = true
   hint.classList.remove('show')
   animate()
@@ -38,6 +41,7 @@ canvas.addEventListener('pointerup', event => {
   if (event.pointerId !== drag.active) return
   move(event)
   drag.release(event.timeStamp)
+  sound.unlock()
 })
 for (const name of ['pointercancel', 'lostpointercapture']) {
   canvas.addEventListener(name, event => {
@@ -81,6 +85,7 @@ function tick(now) {
   drag.advance(dt, reduce.matches)
   wake.advance(dt, drag, innerWidth / innerHeight, reduce.matches)
   renderer.frame(time, drag.position, drag.pressure, wake.rings, drag.warmth, reduce.matches)
+  sound.frame(time)
   if (!canvas.dataset.ready) {
     document.getElementById('opening')?.remove()
     canvas.dataset.ready = 'true'
@@ -137,6 +142,7 @@ canvas.addEventListener('webglcontextlost', event => {
   event.preventDefault()
   stop()
   lost = true
+  sound.pause(true)
   session.abort()
   renderer = null
   delete canvas.dataset.ready

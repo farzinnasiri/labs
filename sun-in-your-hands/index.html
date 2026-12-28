@@ -10,12 +10,20 @@
   </head>
   <body>
     <main>
-      <canvas tabindex="0" aria-label="Mountain lake. Drag the Sun, or press anywhere to move it. Arrow keys move the Sun. Home returns to sunset." aria-describedby="hint"></canvas>
+      <canvas tabindex="0" aria-label="Mountain lake. Drag the Sun, or press anywhere to move it. Arrow keys move the Sun. Home returns to sunset. M toggles sound." aria-describedby="hint"></canvas>
       <picture id="opening" aria-hidden="true">
         <source media="(max-aspect-ratio: 4/5)" srcset="/start-portrait.webp">
         <img src="/start-valley.webp" fetchpriority="high" alt="">
       </picture>
-      <div id="hint">Drag the sun</div>
+      <div id="hint">Drag the sun<span class="shortcut" aria-hidden="true"> · M toggles sound</span></div>
+      <button id="sound" type="button" aria-label="Sound" aria-pressed="true" aria-keyshortcuts="M" title="Mute sound (M)">
+        <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3.3 9.3H7l4.8-4v13.4l-4.8-4H3.3z"/>
+          <path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9.2 9.2 0 0 1 0 13"/>
+          <path class="muted" d="m16.1 9.7 4.7 4.7m0-4.7-4.7 4.7"/>
+        </svg>
+      </button>
       <div id="status" role="status" hidden></div>
     </main>
     <script type="module" src="/src/main.js"></script>
