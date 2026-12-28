@@ -22,7 +22,8 @@ const width=Number(opt('width',1440)),height=Number(opt('height',900))
 const directory=path.resolve(folder)
 await mkdir(directory,{recursive:true})
 const host={host:'127.0.0.1',port:5202,strictPort:true}
-const vite=prod ? await preview({preview:host,base:'./'}) : await createServer({server:host})
+const base=opt('base','/')
+const vite=prod ? await preview({preview:host,base}) : await createServer({server:host,base})
 if(!prod)await vite.listen()
 let browser
 try {
@@ -50,7 +51,7 @@ try {
     if(['warning','error'].includes(m.type()))console.log(m.text())
   })
   page.on('requestfailed',r=>console.log('Request failed',r.url(),r.failure()))
-  const url='http://127.0.0.1:5202/'
+  const url='http://127.0.0.1:5202'+base
   const interrupt=args.includes('--interrupt')?await interruptTransfer(page):null
   const swap=args.includes('--handover')?await handover(page,directory):null
   if(args.includes('--budget'))await constrainDevice(page)

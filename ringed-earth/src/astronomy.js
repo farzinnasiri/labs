@@ -1,3 +1,5 @@
+import { radial } from './radial.js'
+
 export const DEG = Math.PI / 180
 export const clamp = (x, min = 0, max = 1) => Math.min(max, Math.max(min, x))
 export const mix = (a, b, t) => a + (b - a) * t
@@ -33,70 +35,28 @@ export function ringRadius([x, y, z], [, p, mz]) {
   return hypot(x * t, 1 + y * t, z * t)
 }
 
-// Deterministic value noise keeps the radial pattern stable at every zoom.
-function sample(i) {
-  let n = Math.imul(i ^ 0x4ab35fc3, 0x7feb352d)
-  n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296
-}
-function noise(x) {
-  const i = Math.floor(x), t = x - i
-  return mix(sample(i), sample(i + 1), t * t * (3 - 2*t)) * 2 - 1
-}
 export const ringMin = 1.09
 export const ringMax = 2.35
 export const ringSize = 8192
 export const horizonLatitude = Math.acos(60268/140390)/DEG
 
-// Boundaries in km from the PDS Ring-Moon Systems Node. The small-scale
-// structure, albedo and grain colours between the boundaries are illustrative.
+// Voyager PPS normal opacity controls transmission. The Cassini cut
+// supplies relative texture only, as its viewing angle differs from ours.
+// Keep the two narrow gaps clear of the occultation noise floor.
 function ringSample(r) {
   const k = r * 60268
-  const wide = noise(k / 1522) * .68 + noise(k / 643) * .32
-  const medium = noise(k / 240) * .64 + noise(k / 90) * .36
-  const fine = noise(k / 42) * .4 + noise(k / 17) * .6
-  const thread = .16 * wide + .18 * medium + .16 * fine
-  let tau = 0, albedo = .7, dust = .3
-  if (k >= 66900 && k < 74491) {
-    tau = .0008 * (1 + fine)
-  } else if (k >= 74491 && k < 91975) {
-    tau = (.085 + .042 * wide + .042 * medium + .04 * fine) * (1 + smooth(84500,91975,k))
-    albedo = .38 + .42 * thread
-    dust = .8 + .35 * medium
-    if (k > 85200 && noise(k / 225) > .58) tau += .23
-    if ((k > 77748 && k < 77926) || (k > 87343 && k < 87610)) tau = .001
-    if ((k > 77867 && k < 77890) || (k > 87480 && k < 87539)) tau = 1.2
-  } else if (k >= 91975 && k < 117570) {
-    tau = k < 99000 ? 1.25 + .22 * wide : k < 104000 ? 2.35 + wide :
-      k < 110000 ? 3.65 : k < 116500 ? 2.7 + .28 * wide : 2 + 1.45 * medium
-    tau *= 1 + .99 * thread
-    const lanes = k < 94400 ? .41 : k < 98600 ? .61 : k < 100180 ? .48 :
-      k < 104200 ? .72 : k < 111680 ? .87 : k < 114780 ? .71 : .56
-    albedo = lanes + .16 * wide + .83 * thread + .063 * noise(k/348)
-    dust = .29 - .25 * wide + .26 * medium + .16 * noise(k/1973)
-    if (k > 115700 && k < 116380) albedo -= .21
-    if (k > 95380 && k < 95610) albedo -= .24
-    if (k > 117200) albedo += .18
-  } else if (k >= 117570 && k < 122050) {
-    tau = .035 + .08 * smooth(119500,122000,k) + .042 * medium + .034 * fine
-    albedo = .25 + .27 * thread
-    dust = .75
-    if (k < 117930 || (k > 118188 && k < 118284)) tau = .001
-    if (k > 117806 && k < 117824) tau = 1.5
-  } else if (k >= 122050 && k < 136770) {
-    const waves = Math.sin(k / 6 + .000007 * (k - 131000) ** 2)
-    tau = .76 - .28 * smooth(122050,136700,k) + .44 * thread + .062 * waves
-    albedo = .75 - .32 * smooth(122050,136700,k) + .57 * thread
-    if (k > 130000) albedo -= .095
-    if (k > 133745) albedo += .14
-    dust = .25 + .16 * wide
-    if ((k > 133423 && k < 133745) || (k > 136480 && k < 136525)) tau = .0002
-    if (k > 136610) albedo += .26
-  } else if (k > 139990 && k < 140390) {
-    tau = .42 * exp(-(((k - 140221) / 49) ** 2)) + .014
-    albedo = .87
+  if (k<74500 || k>=136770) {
+    const f = .34 * exp(-(((k-140221)/42)**2))
+    return [f,.76,.1]
   }
-  return [clamp(tau,0,6),clamp(albedo),clamp(dust)]
+  const i = 2*Math.floor((k-74500)/10)
+  const density = radial.charCodeAt(i)
+  let tau = density/(255-density)
+  if ((k>133423 && k<133745) || (k>136480 && k<136525)) tau=0
+  const value = radial.charCodeAt(i+1)/255
+  if (k<91975 || (k>=117570 && k<122050)) return [tau,.13+.38*value,.12]
+  if (k<117570) return [tau,.22+.78*value,.74]
+  return [tau,.25+.54*value,.35]
 }
 
 export function ringProfile(size = ringSize) {

@@ -14,7 +14,7 @@ const opening = !params.has('site') && !reduced && !inspect
 const startPlace = places.find(p=>p.id === (params.get('site') || 'venice')) || places[0]
 const state = atPlace(startPlace,innerWidth/innerHeight)
 let render, ready = false, previous = 0, seconds = 0, raf = 0, info
-let auto = false, lost = false, targetRing = 1, still = null, scrub = null
+let auto = false, lost = false, targetRing = 1, still = null
 let scale = Number(params.get('scale')) || Math.min(1.6,devicePixelRatio)
 let estimate = 16.7, lastAdjustment = 0, selection = 0
 const frameTimes = [], cpuTimes = []
@@ -31,8 +31,8 @@ function travel(property,to,duration) {
 // Follow Earth's shadow across the campanile as dusk deepens.
 // The first gesture takes over at the current exposure.
 if (opening) {
-  state.hour = 20.51
-  travel('hour',startPlace.hour,2.95)
+  state.hour = 20.13
+  travel('hour',startPlace.hour,6.6)
   for (const type of ['pointerdown','keydown','wheel']) {
     window.addEventListener(type,()=>trips.delete('hour'),{once:true,capture:true,passive:true})
   }
@@ -55,7 +55,6 @@ async function changePlace(site,overrides = {},instant = false) {
     if (site !== state.site && !await render.loadSite(site,remember,()=>id===selection)) return
     if (id!==selection || lost) return
     trips.clear()
-    scrub = null
     Object.assign(state,atPlace(site,innerWidth/innerHeight),{ringAmount:targetRing},overrides)
     look.home(!instant)
   } catch (error) {
@@ -66,18 +65,14 @@ async function changePlace(site,overrides = {},instant = false) {
 }
 const ui = controls(state,{
   place:changePlace,
-  time:hour=>{scrub=null; state.hour=hour},
-  sky:(hour,first)=>{
-    scrub = first || reduced ? null : hour
-    if (scrub===null) state.hour=hour
-  },
-  play:active=>{scrub=null; auto=active},
+  time:hour=>{state.hour=hour},
+  play:active=>{auto=active},
   rings:visible=>{targetRing=visible?1:0},
   latitude:(lat,preset)=>travel('latitude',lat,preset?1.12:0),
   date:(day,preset)=>travel('day',day,preset?.86:0),
   shadow:()=>changePlace(places[0],{day:172,hour:20.55}),
   gap:()=>changePlace(places[1],{day:172,hour:14.03}),
-},opening)
+})
 const look = camera(canvas,state,ui,reduced,point=>render?.splash(point,seconds))
 look.home(!inspect)
 
@@ -86,16 +81,6 @@ function tick(t) {
   previous = t
   const delta = Math.min(.075,dt/1000)
   if (!reduced) seconds += delta
-  if (scrub!==null) {
-    // The first sample is direct. A short time constant absorbs pointer
-    // jitter thereafter. Take the short path through local midnight and
-    // settle exactly on the chosen time, without post-release drift.
-    const deltaHours = wrap(scrub-state.hour+12,24)-12
-    if (Math.abs(deltaHours)<.00025) {
-      state.hour = scrub
-      scrub = null
-    } else state.hour = wrap(state.hour+deltaHours*(1-Math.exp(-delta/.018)),24)
-  }
   if (auto) {
     const altitude = info?.altitude ?? 0
     const pace = .23 + .66*smooth(3,18,Math.abs(altitude))
@@ -149,7 +134,6 @@ function updateLoop() {
 }
 async function setView(opts = {}) {
   const {id,hide,elapsed,...rest} = opts
-  scrub=null
   if (elapsed!==undefined) seconds = elapsed
   if (id) {
     const next = places.find(p=>p.id===id)
@@ -176,15 +160,7 @@ async function start() {
   updateLoop()
   status.hidden = true
   document.getElementById('interface').classList.remove('loading')
-  if (!opening) ui.wake()
-  // Let first-time visitors see the two drag directions after the reveal.
-  // Never bring the interface back over an active gesture or recording.
-  else if (trips.has('hour')) {
-    const hint = setTimeout(()=>ui.wake(),3400)
-    for (const type of ['pointerdown','keydown','wheel']) {
-      window.addEventListener(type,()=>clearTimeout(hint),{once:true,capture:true,passive:true})
-    }
-  }
+  ui.wake()
   if (inspect) {
     window.rings = {
       setView, state, details:()=>info,

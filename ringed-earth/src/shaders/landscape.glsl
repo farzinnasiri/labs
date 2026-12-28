@@ -80,7 +80,17 @@ vec3 ground(vec3 rgb, vec3 ray, vec2 xy) {
     color += water*(ambient*.12 + nearDusk*vec3(.2,.07,.042))*(.94+.06*sin(2.*seconds+xy.y));
   }
   float horizon = exp(-abs(y)*18.);
-  if (site == 2) horizon *= .52;
+  if (site == 2) {
+    horizon *= .52;
+    // The sheltered side of the breakwater is in the original plate.
+    // Keep the boat, rope and stone revetment out of the skylight tint.
+    vec2 p = xy-vec2(2500.,2045.);
+    float bank = 707.-.68*max(0.,p.y-217.)-.00034*pow(max(0.,p.y-217.),2.);
+    bank -= .88*max(0.,213.-p.y);
+    float inlet = smoothstep(146.,184.,p.y)*(1.-smoothstep(bank-48.,bank,p.x));
+    float grey = smoothstep(.06,.27,c.g)*(1.-smoothstep(.085,.20,abs(c.r-c.b)));
+    color = mix(color,color*vec3(.53,1.19,1.34)+vec3(.008,.074,.10),inlet*grey*daylight);
+  }
   if (site == 0) {
     // The white tower and limewashed gable pick up a cool ambient fill.
     float tower = 1.-smoothstep(41.,65.,abs(xy.x-5051.));

@@ -10,8 +10,7 @@
   </head>
   <body>
     <main>
-      <canvas id="sky" aria-label="View of Earth with Saturn-like rings. Drag sideways to move time or vertically to change latitude. Shift-drag or use two fingers to look around. Scroll or pinch to zoom."></canvas>
-      <div id="glimpse" aria-hidden="true"></div>
+      <canvas id="sky" aria-label="View of Earth with Saturn-like rings. Drag to look around. Use the solar time and latitude sliders to move the Sun and change the angle of the rings. Scroll or pinch to zoom."></canvas>
       <div id="status" role="status" hidden>Opening the sky…</div>
       <noscript>Turn on JavaScript to explore the sky.</noscript>
       <div id="interface" class="loading" hidden>
@@ -37,6 +36,24 @@
             </button>
           </div>
         </header>
+        <div id="guide">Drag to look around</div>
+        <div class="latitude">
+          <label for="lat">Latitude</label>
+          <svg viewBox="0 0 64 42" aria-hidden="true">
+            <circle cx="32" cy="21" r="17" fill="#162137" fill-opacity=".72"/>
+            <ellipse cx="32" cy="21" rx="8" ry="17" opacity=".55"/>
+            <path d="M16 21C-8 17 1 27 32 27S72 17 48 21M15 21H49" stroke="#ffd89a"/>
+            <circle id="observer" cx="32" cy="21" r="3.6" fill="#ffd89a" stroke="#171b25"/>
+          </svg>
+          <output id="latitude" for="lat"></output>
+          <div class="meridian">
+            <input id="lat" class="slider" type="range" min="-90" max="90" value="45.4" step="0.1" aria-label="Observer latitude" aria-orientation="vertical"/>
+            <button data-lat="90" aria-label="North Pole">N</button>
+            <button data-lat="0" aria-label="Equator">0°</button>
+            <button data-lat="-90" aria-label="South Pole">S</button>
+          </div>
+        </div>
+        <div id="discovery" role="status" hidden></div>
         <footer>
           <button class="location disclosure" id="place-button" aria-controls="place" aria-expanded="false">
             <span class="headline"><span id="city"></span><svg viewBox="0 0 16 16"><path d="m3 6 5 5 5-5"/></svg></span>
@@ -48,7 +65,7 @@
               <svg viewBox="0 0 24 24" class="pause"><path d="M7.25 5.5v13m9.5-13v13"/></svg>
             </button>
             <div class="ruler">
-              <span id="guide" aria-hidden="true">Drag ↔ time　 ↕ latitude</span>
+              <span id="solar">Solar time</span>
               <output id="time" for="hours"></output>
               <canvas id="dial" aria-hidden="true"></canvas>
               <input id="hours" type="range" min="0" max="1439" step="1" aria-label="Local solar time" />
@@ -66,13 +83,8 @@
             </span>
           </button>
         </footer>
-        <section class="popover" id="place" aria-label="Location and latitude" hidden>
+        <section class="popover" id="place" aria-label="Location" hidden>
           <div class="options" id="locations"></div>
-          <div class="latitude">
-            <label for="lat">Latitude <output id="latitude" for="lat"></output></label>
-            <input id="lat" class="slider" type="range" min="-90" max="90" value="45.4" step="0.1" aria-label="Observer latitude" />
-            <div class="ends"><button data-lat="-90">South Pole</button><button data-lat="0">Equator</button><button data-lat="90">North Pole</button></div>
-          </div>
         </section>
         <section class="popover" id="date" aria-label="Date and season" hidden>
           <div class="date-slider">
@@ -88,7 +100,7 @@
           <p>After sunset, Earth’s shadow crosses the ice. In winter, the rings cast a shadow of their own. The geometry is calculated. Colour, brightness and the high water are imagined.</p>
           <button class="moment" id="shadow">Watch Earth’s shadow <span aria-hidden="true">→</span></button>
           <button class="moment" id="gap">See the Sun cross a gap <span aria-hidden="true">→</span></button>
-          <div class="help">Drag sideways to move time or up and down to change latitude. Shift-drag or use two fingers to look around. Pinch or scroll to zoom. Tap the sky for controls, or the planet to hide the rings.</div>
+          <div class="help">Drag to look around. Slide solar time to move the Sun. Move latitude toward 0° to see the rings edge-on, or tap N or S to visit a pole. Pinch or scroll to zoom. Tap the sky to hide or show controls, or the planet to hide the rings.</div>
         </section>
       </div>
     </main>

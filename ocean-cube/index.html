@@ -17,7 +17,7 @@
       <canvas
         id="ocean"
         tabindex="0"
-        aria-label="An ocean in a glass cube. Drag to tilt, tap to ripple the water, or press Space to shake. Use arrow keys for a gentle tilt. Pinch or scroll to look closer. Escape pulls back. N changes the light. F freezes or thaws the surface. While frozen, shake or tap the ice three times to break it. H hides or restores the controls."
+        aria-label="An ocean in a glass cube. Drag to tilt, tap to ripple the water, or press Space to shake. Use arrow keys for a gentle tilt. Pinch or scroll to look closer. Escape pulls back. N changes the light. F freezes or thaws the surface. While frozen, shake or tap the ice three times to break it. M mutes or unmutes sound. H hides or restores the controls."
       ></canvas>
       <header>
         <svg
@@ -37,6 +37,23 @@
       </header>
       <div id="hint" role="status">Drag to tilt &nbsp; / &nbsp; Tap to ripple</div>
       <nav aria-label="Ocean controls">
+        <button id="sound" aria-label="Mute sound" aria-pressed="false" aria-keyshortcuts="M" data-caption="Mute">
+          <svg
+            width="23"
+            height="23"
+            viewBox="0 0 28 28"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.55"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 10.5h4L14 5v18l-6-5.5H4z" />
+            <path class="audible" d="M18 10.4a5.2 5.2 0 0 1 0 7.2M21 7a9.9 9.9 0 0 1 0 14" />
+            <path class="muted" d="m18.7 11 6 6m0-6-6 6" />
+          </svg>
+        </button>
         <button
           id="eclipse"
           aria-label="Moonlight"

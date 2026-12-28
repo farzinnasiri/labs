@@ -1,7 +1,7 @@
 #version 300 es
 precision highp float;
-in vec3 local;
-in vec3 world;
+in vec3 localOverW;
+in vec4 worldOverW;
 flat in vec4 dimensions;
 flat in vec4 cuts;
 flat in vec4 detail;
@@ -15,6 +15,9 @@ float bell(float x) {return exp(-x*x);}
 // each local surface out of the surrounding ice and buries internal edges.
 // R is the near surface, G the far one, B trapped growth lines, A coverage.
 void main(){
+  // The relief is orthographic (W = 1).
+  vec3 world=worldOverW.xyz;
+  vec3 local=localOverW;
   #include <cuts>
   float edge=max(0.,d*w);
   float variant=detail.y;

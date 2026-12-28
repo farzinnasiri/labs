@@ -90,6 +90,12 @@ export class Water {
       let y = h[i] + v[i] * step
       if (frozen) y *= 1 - 0.031 * this.ice.mask[i]
       if (y > 0.385) {
+        // Keep the strongest actual lid contact across the substeps. By
+        // the time the renderer sees it the crest may already be receding.
+        if (v[i] > this.lidSpeed) {
+          this.lidSpeed = v[i]
+          this.lidCell = i
+        }
         y = 0.385
         v[i] *= -0.29
       }
@@ -106,6 +112,7 @@ export class Water {
   }
 
   update(dt, time, slopeX, slopeZ) {
+    this.lidSpeed = 0
     this.ice.update(dt)
     this.debt += min(dt, 0.055)
     while (this.debt >= step) {

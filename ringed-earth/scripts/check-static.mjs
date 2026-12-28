@@ -66,13 +66,12 @@ try {
     assert.equal(details.api,'undefined')
     assert.deepEqual(details.fonts.sort(),['Inter','Newsreader'])
     if (!id) {
-      const quiet = ()=>page.locator('#interface').evaluate(el=>+getComputedStyle(el).opacity===0)
-      assert.ok(await quiet())
-      await page.waitForFunction(()=>+getComputedStyle(document.querySelector('#interface')).opacity===1,null,{timeout:5500})
-      assert.match(await page.locator('#guide').textContent(),/latitude/)
-      await page.waitForFunction(()=>+getComputedStyle(document.querySelector('#interface')).opacity===0,null,{timeout:5600})
+      assert.match(await page.locator('#guide').textContent(),/look around/)
+      assert.ok(await page.locator('#lat').isVisible())
       await page.touchscreen.tap(188,312)
-      await page.waitForFunction(()=>+getComputedStyle(document.querySelector('#interface')).opacity===1)
+      await page.waitForFunction(()=>document.querySelector('#interface').inert)
+      await page.touchscreen.tap(188,312)
+      await page.waitForFunction(()=>!document.querySelector('#interface').inert)
       await page.setViewportSize({width:844,height:390})
     }
     if (id==='harbour') await page.setViewportSize({width:390,height:844})

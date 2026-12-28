@@ -1,4 +1,4 @@
-import { clamp, smooth, wrap, horizonLatitude } from './astronomy.js'
+import { clamp, smooth, wrap, horizonLatitude, ephemeris, DEG } from './astronomy.js'
 import { places } from './places.js'
 
 const $ = id => document.getElementById(id)
@@ -18,16 +18,13 @@ function season(day,lat) {
 // device resolution, independent of the 3D viewport's dynamic render scale.
 function makeDial() {
   const canvas = $('dial'), ctx = canvas.getContext('2d')
-  const hours = $('hours'), output = $('time'), guide = $('guide')
-  let width, height, dpr, guideEnd, last = ''
+  const hours = $('hours'), output = $('time'), solar = $('solar')
+  let width, height, dpr, last = ''
   let oldMinute = -1
   function resize() {
     dpr = Math.min(3,devicePixelRatio)
     width = canvas.clientWidth
     height = canvas.clientHeight
-    // Measure the optional hint only on resize or after the fonts load.
-    // The moving time label always takes priority on a short dial.
-    guideEnd = guide.offsetLeft + guide.offsetWidth + 12
     canvas.width = width*dpr
     canvas.height = height*dpr
     ctx.setTransform(dpr,0,0,dpr,0,0)
@@ -36,7 +33,7 @@ function makeDial() {
   new ResizeObserver(resize).observe(canvas)
   document.fonts.ready.then(resize)
   window.addEventListener('resize',resize)
-  function draw(hour,visible) {
+  function draw(hour,visible,latitude,day) {
     if (!width || !height) return
     const minute = Math.floor(wrap(hour*60+1e-8,1440))
     if (oldMinute !== minute) {
@@ -50,16 +47,21 @@ function makeDial() {
     // drawing the ruler once the controls have faded completely.
     if (!visible) return
     const offset = (width-18)*hour/24+9
-    const key = minute + '/' + Math.round(offset*dpr*2)
+    const key = latitude+'/'+day+'/'+minute + '/' + Math.round(offset*dpr*2)
     if (key === last) return
     last = key
     const labelX = clamp(offset-24,0,width-49)
     output.style.transform = 'translateX('+labelX+'px)'
-    if (!guide.hidden) guide.style.visibility = labelX<guideEnd?'hidden':''
+    solar.classList.toggle('right',labelX<width*.5-24)
     ctx.clearRect(0,0,width,height)
     const y = height-22
     ctx.textAlign = 'center'
     ctx.font = '480 10px Inter, sans-serif'
+    // Solar hour angle at the horizon, including polar day and night.
+    const delta = Math.asin(ephemeris(latitude,12,day,1).declination)
+    const span = Math.acos(clamp(-Math.tan(latitude*DEG)*Math.tan(delta),-1,1))/Math.PI
+    ctx.fillStyle = '#ffdb978c'
+    ctx.fillRect(9+(width-18)*(1-span)*.5,y+1,(width-18)*span,1.5)
     const steps = width < 360 ? 48 : 96
     const inc = steps/24
     for (let i=0; i<=steps; i++) {
@@ -117,7 +119,7 @@ function bindClock(onTime) {
   },{passive:false})
 }
 
-export function controls(state,actions,quiet=false) {
+export function controls(state,actions) {
   const ui = $('interface')
   const play = $('play')
   const panels = ['place','date','about']
@@ -127,64 +129,18 @@ export function controls(state,actions,quiet=false) {
   let playing = false
   ui.hidden = false
   const dial = makeDial()
-  const guide = $('guide'), glimpse = $('glimpse')
-  let idleTimer, held = false, dragging = null
-  let keyboard = false, wokeAt = -Infinity
-  let dialVisible = !quiet
-  ui.classList.toggle('idle',quiet)
-  ui.addEventListener('transitionend',event=>{
-    if (event.target===ui && event.propertyName==='opacity') {
-      dialVisible = +getComputedStyle(ui).opacity!==0
-    }
-  })
-  function wake() {
-    clearTimeout(idleTimer)
-    if (hidden || dragging) return
-    dialVisible = true
-    if (ui.classList.contains('idle')) wokeAt = performance.now()
-    ui.classList.remove('idle')
-    if (held || panel || (keyboard && ui.contains(document.activeElement))) return
-    idleTimer = setTimeout(()=>{
-      ui.classList.add('idle')
-      guide.hidden = true
-    }, playing ? 1700 : 4200)
+  const guide = $('guide')
+  const dismissHint = ()=>{guide.hidden=true}
+  for (const type of ['pointerdown','keydown','wheel']) {
+    window.addEventListener(type,dismissHint,{once:true,passive:true})
   }
-  function gesture(kind) {
-    dragging = kind
-    clearTimeout(idleTimer)
-    guide.hidden = true
-    ui.classList.toggle('exploring', !!kind)
-    glimpse.classList.toggle('visible',(kind==='time' || kind==='latitude') && !hidden)
-    if (!kind && !hidden) ui.classList.add('idle')
+  function wake() { setTimeout(dismissHint,7500) }
+  function gesture(active) {
+    ui.classList.toggle('exploring',!!active)
   }
-  // An idle interface remains keyboard reachable. Explicitly hiding the
-  // interface for a recording also hides the time readout during a drag.
-  window.addEventListener('pointermove',e=>{
-    if (e.pointerType==='mouse' && !e.buttons) wake()
-  })
-  window.addEventListener('pointerdown',e=>{
-    keyboard = false
-    if (!ui.classList.contains('idle')) guide.hidden = true
-    if (ui.contains(e.target)) {
-      held = true
-      clearTimeout(idleTimer)
-    }
-  })
-  for (const type of ['pointerup','pointercancel']) window.addEventListener(type,()=>{
-    if (held) { held=false;wake() }
-  })
-  ui.addEventListener('focusin',wake)
-  ui.addEventListener('focusout',()=>queueMicrotask(wake))
-  window.addEventListener('keydown',()=>{
-    keyboard = true
-    guide.hidden = true
-    wake()
-  })
-  window.addEventListener('blur',()=>{held=false;wake()})
   function open(id, returnFocus = false) {
     if (returnFocus && panel) $(panel+'-button').focus()
     panel = id
-    wake()
     if(panel) $(panel).classList.remove('scrubbing')
     for (const name of panels) {
       $(name).hidden = name !== panel
@@ -196,15 +152,12 @@ export function controls(state,actions,quiet=false) {
     hidden = value
     ui.inert = value
     ui.classList.toggle('hidden',value)
-    glimpse.classList.toggle('visible',(dragging==='time' || dragging==='latitude') && !hidden)
-    wake()
   }
   function togglePlay(value=!playing) {
     playing = value
     play.classList.toggle('playing',playing)
     play.setAttribute('aria-label',playing?'Pause time-lapse':'Play time-lapse')
     actions.play(value)
-    wake()
   }
   function changeHour(value) {
     if (playing) togglePlay(false)
@@ -249,14 +202,16 @@ export function controls(state,actions,quiet=false) {
     seasonButtons.push(el)
   }
   for (const id of panels) $(id+'-button').addEventListener('click',()=>open(panel===id?null:id))
+  $('lat').addEventListener('pointerdown',()=>open(null))
   $('lat').addEventListener('input',e=>{
     const phi = +e.target.value
     // A broad target helps a finger find the exact equator. Keyboard
     // and assistive input must still reach each 0.1° step around zero.
-    const dragging = $('place').classList.contains('scrubbing')
+    const dragging = e.target.matches(':active')
     actions.latitude(dragging && Math.abs(phi) < .57 ? 0 : phi)
   })
-  for (const slider of [$('lat'),$('year')]) {
+  {
+    const slider = $('year')
     const pop = slider.closest('.popover')
     slider.addEventListener('pointerdown',()=>pop.classList.add('scrubbing'))
     for (const type of ['pointerup','pointercancel','lostpointercapture','blur']) {
@@ -304,17 +259,23 @@ export function controls(state,actions,quiet=false) {
   function sync(info) {
     const {hour,latitude,site} = state
     const day = Math.round(state.day)
-    dial.draw(hour,dialVisible)
-    if (dragging==='time') glimpse.textContent = $('time').textContent
-    if (dragging==='latitude') glimpse.textContent = 'Latitude  ·  '+formatAngle(latitude)
+    dial.draw(hour,!hidden,latitude,day)
+    const solar = $('solar')
+    const caption = 'Solar time · '+(info.altitude>0?'Sun '+Math.round(info.altitude)+'°':info.altitude< -12?'Night':hour<12?'Dawn':'Dusk')
+    if (caption!==solar.textContent) solar.textContent=caption
     if (previous.site !== site || previous.latitude !== latitude) {
       $('city').textContent = site.name
       const moved = Math.abs(latitude - site.lat) > .05
       $('coordinates').textContent = (moved ? 'As if at ' : site.country+'  ·  ') + formatAngle(latitude)
       $('lat').value = latitude
-      const view = Math.abs(latitude)>=horizonLatitude?'Below horizon · ':Math.abs(latitude)<.05?'Edge-on · ':''
-      $('latitude').textContent = view + formatAngle(latitude)
-      $('lat').setAttribute('aria-valuetext',view + formatAngle(latitude))
+      const view = Math.abs(latitude)>=horizonLatitude ? 'The rings are below the horizon here. Move toward 0° to see them.'
+        : Math.abs(latitude)<.05 ? 'At the equator the rings are a line overhead.'
+        : Math.abs(latitude)>63.8 ? 'Only the faint outer ring is above the horizon.' : ''
+      $('discovery').textContent = view
+      $('discovery').hidden = !view
+      $('latitude').textContent = formatAngle(latitude)
+      $('observer').setAttribute('cy',21-17*Math.sin(latitude*Math.PI/180))
+      $('lat').setAttribute('aria-valuetext',formatAngle(latitude)+' '+view)
       locationButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(places[i]===site && !moved)))
     }
     if (previous.day !== day || previous.latitude !== latitude) {
@@ -339,20 +300,7 @@ export function controls(state,actions,quiet=false) {
   }
   return {
     sync,clean,togglePlay,open,wake,gesture,
-    lift(value) {
-      if (playing) togglePlay(false)
-      actions.latitude(value,false)
-    },
-    seek(value,first) {
-      if (playing) togglePlay(false)
-      actions.sky(value,first)
-    },
-    tap() {
-      // A click can deliver a hover just before pointerdown. Don't let
-      // the same click both wake the controls and hide them again.
-      if ((ui.classList.contains('idle') || performance.now()-wokeAt<430) && !hidden) wake()
-      else clean()
-    },
+    tap() { clean() },
     dismiss() { if (panel) {open(null);return true} return false },
   }
 }

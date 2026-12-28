@@ -129,7 +129,7 @@ export async function makeRenderer(canvas) {
   attribute(gl,motes,0,4,8)
   attribute(gl,motes,1,4,8,4)
   gl.bindVertexArray(null)
-  let count=0,palette=[0,0],coldBreath=true,nucleus=[1,0,0,0],foundation=[0,1]
+  let branches=[],count=0,palette=[0,0],coldBreath=true,nucleus=[1,0,0,0],foundation=[0,1]
   const side=1536
   let stamp=-1
   const map=gl.createTexture()
@@ -177,6 +177,7 @@ export async function makeRenderer(canvas) {
   function setRecipe(recipe) {
     const result=growCrystal(recipe)
     count=result.count
+    branches=result.branches
     nucleus=result.nucleus
     foundation=result.foundation
     palette=lightFor(recipe)
@@ -383,5 +384,5 @@ export async function makeRenderer(canvas) {
     }
     gl.bindVertexArray(null)
   }
-  return {setRecipe,draw,gl,get count(){return count}}
+  return {setRecipe,draw,gl,get branches(){return branches},get count(){return count}}
 }

@@ -9,6 +9,7 @@ import {voiceQA,grainQA} from './audio-qa.mjs'
 import {profile,traceStart} from './profile.mjs'
 import {sequence} from './sequence.mjs'
 import {cost} from './cost.mjs'
+import {labelPlates,stability} from './stability.mjs'
 import {lightingSweep} from './optics.mjs'
 import {examples} from './fixtures.mjs'
 import {analysePCM,summarize} from '../src/sound.js'
@@ -83,6 +84,7 @@ try {
     return link
   }
   function locationBase(){return url}
+  if(!prod && has('stability')) await labelPlates(page)
   if(has('trace-start')) await traceStart(page)
   if(has('startup')) await page.addInitScript(()=>{
     window.openingFrames=[]
@@ -118,6 +120,7 @@ try {
   }
   if(has('trace-start')) console.table(await page.evaluate(()=>window.startTrace))
   await shot('first')
+  if(!prod && has('stability')) await stability({page,out,extended:has('extended')})
   if(has('live')){
     await click('record')
     await wait('listening')

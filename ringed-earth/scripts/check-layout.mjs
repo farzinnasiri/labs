@@ -7,7 +7,7 @@ export async function layout(page,folder) {
     [800,650],[790,610],[740,320],[667,375],[640,360],[568,320],[414,896],[390,844],
     [375,667],[360,620],[320,568]]
   const errors = []
-  // Earlier interactions dismiss the first-use hint. A fresh entry
+  // Earlier interactions dismiss the solar label. A fresh entry
   // lets us check its clearance from the clock throughout the day.
   await page.reload({waitUntil:'domcontentloaded'})
   await page.waitForFunction(()=>window.rings?.details())
@@ -29,14 +29,14 @@ export async function layout(page,folder) {
         const node = document.querySelector(id)
         if (box(id).height>parseFloat(getComputedStyle(node).fontSize)*1.5) issues.push('wrapped '+id)
       }
-      const guide = document.querySelector('#guide')
+      const guide = document.querySelector('#solar')
       for (const hour of [.1,7.4,12.4,19.1,23.9,15.5]) {
         await window.rings.setView({hour,hide:false})
         await new Promise(requestAnimationFrame)
         const style = getComputedStyle(guide)
         const shown = style.display!=='none' && style.visibility!=='hidden'
-        if (shown && box('#guide').right+10>box('#time').left) issues.push('hint overlaps clock at '+hour)
-        if (innerWidth===390 && hour===19.1 && !shown) issues.push('missing first-use hint')
+        if (shown && overlap(box('#solar'),box('#time'))) issues.push('hint overlaps clock at '+hour)
+        if (innerWidth===390 && hour===19.1 && !shown) issues.push('missing solar label')
       }
       return issues
     })

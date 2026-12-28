@@ -51,59 +51,29 @@ vec4 rings(vec3 ray, out vec3 halo) {
   // with the ring particle's separation from the planet along the sun ray.
   float behind = max(0.,-dot(point,sun));
   float miss = length(point + sun*behind);
-  float penumbra = .00465 * behind + .002;
+  float penumbra = max(.0001,.00465*behind);
   float visible = smoothstep(1.-penumbra,1.+penumbra,miss);
-  // Grazing sunlight is reddened by the limb. Further from the edge
-  // a cool secondary reflection remains on the underside of the ice.
-  float limb = exp(-abs(miss-1.)*18.);
-  float rim = exp(-abs(miss-1.)*92.);
-  vec3 light = vec3(visible) * mix(vec3(1.),vec3(1.,.165,.028),limb)
-             + vec3(1.13,.125,.012)*rim;
+  // A thin atmospheric limb beside the geometric umbra. The faint
+  // copper fill is illustrative, not a model of atmospheric refraction.
+  float limb = exp(-abs(miss-1.)*165.);
+  vec3 light = visible*mix(vec3(1.),vec3(1.,.51,.25),limb)
+             + vec3(.24,.054,.009)*limb + vec3(.009,.002,.001)*(1.-visible);
 
-  // Bright ridges and dusty lanes scatter differently as the Sun moves.
-  // The unlit face is brightest where the thinnest material transmits.
   float phase = dot(ray,sun);
-  float glare = pow(max(0.,phase),15.);
+  float forward = pow(max(0.,phase),15.);
   float opposition = pow(max(0.,-phase),6.);
   float thin = exp(-1.3*tau);
-  float direct = mix((.19+1.48*thin)*(.58+.73*max(0.,phase)),1.,ringSun.x)*ringSun.y;
-  direct += (.11+1.3*thin)*glare + 1.16*opposition*ringSun.x;
-  vec3 ice = mix(vec3(.088,.315,.72),vec3(1.,.997,.957),smoothstep(.4,.96,profile.g));
-  ice = mix(ice,vec3(1.,.41,.138),smoothstep(.28,.92,profile.b)*.87);
-  float relief = .11 + 1.41*profile.g*profile.g;
-  // Resolve the bright edges of ice rafts against the local mean density.
-  vec2 mean = textureLod(bands,vec2(coord,.5),max(5.,lod+2.35)).rg;
-  float edge = max(0.,profile.g-mean.y+.62*(profile.r-mean.x));
-  float hot = edge*edge*12.;
-  float y = max(ray.y,0.);
-  float adaptation = daylight * (.43+.57*sqrt(illumination));
-  float path = smoothstep(.032,.38,y);
-  vec3 tint = mix(vec3(1.),vec3(1.6,.93,.58),twilight*(1.-path*.85));
-  vec3 veil = vec3(.014,.028,.061)*(.34+.66*ringSun.y);
-  vec3 colour = (ice*relief + vec3(1.,.92,.76)*hot) *
-    (light*tint*direct*(1.16+.38*path) + veil);
-  colour *= mix(vec3(1.),vec3(.93,1.,1.02)*(.44+.56*path),adaptation);
-  // Fine, unresolved clusters light up in the less opaque lanes.
-  // Local coordinates keep the facets fixed to the plane under zoom.
-  vec2 qIce = vec2(point.x,point.y*(-pole.z)+point.z*pole.y);
-  vec2 fleck = textureLod(grain,qIce*2.7,max(0.,lod-3.8)).rg;
-  float flash = pow(max(0.,fleck.r*1.025),26.)*(.54+.46*sin(seconds*2.1+fleck.g*31.));
-  colour += light*vec3(1.,.89,.63)*(flash*4.3*thin+flash*.72)*(1.-.78*daylight);
-  // A low-angle luminous aureole and the blue rim occupy different lanes.
-  // A broad opposition sheen moves with the anti-solar direction.
-  float sheen = pow(max(0.,-phase),4.);
-  vec3 iris = mix(vec3(.62,.918,1.29),vec3(1.47,1.045,.64),sheen);
-  // Ice looks brightest near the backscatter peak. On the other side
-  // a longer path through translucent ice extinguishes the blue first.
-  iris *= .72 + .54*smoothstep(.03,.65,y) + .28*sheen;
-  colour *= mix(iris,vec3(1.),daylight*.64);
-  // Broad forward scattering in the air. Use a prefiltered optical
-  // density so the glow continues into gaps and past the outer edges.
-  float scatter = textureLod(bands,vec2(coord,.5),10.4).r;
-  float hotLimb = exp(-abs(miss-1.)*16.);
-  vec3 glow = mix(vec3(.17,.43,.98),vec3(1.,.51,.196),1.-smoothstep(.41,.97,coord));
-  halo = smoothstep(0.,.09,coord)*(1.-smoothstep(.93,1.,coord))*ringAmount*scatter*ringSun.y*(1.-daylight*.82)*smoothstep(.0,.11,abs(pole.y))
-       * (.22*glow*visible + vec3(1.15,.236,.038)*hotLimb);
+  float direct = mix((.16+1.6*thin)*(.58+.73*max(0.,phase)),1.,ringSun.x)*ringSun.y;
+  direct += (.11+1.3*thin)*forward + .62*opposition*ringSun.x;
+  vec3 ice = mix(vec3(.94,.94,.93),vec3(1.,.87,.70),profile.b);
+  float path = smoothstep(.032,.38,max(ray.y,0.));
+  vec3 tint = mix(vec3(1.),vec3(1.22,.96,.78),twilight*(1.-path));
+  float relief = profile.g*(.38+1.18*profile.g);
+  vec3 colour = ice*relief*light*tint*direct*(1.09+.35*path);
+  colour *= mix(1.,.57+.39*path,daylight*sqrt(illumination));
+  float scatter = textureLod(bands,vec2(coord,.5),9.).r;
+  halo = vec3(1.,.90,.75)*.092*ringAmount*scatter*visible*ringSun.y
+       * (1.-daylight*.88)*smoothstep(.0,.11,abs(pole.y));
   // At zero latitude the disc degenerates into a line through the zenith.
   // Keep the unresolved edge just visible at one display pixel.
   if (edgeOn) {
@@ -112,7 +82,7 @@ vec4 rings(vec3 ray, out vec3 halo) {
     float edge = 1. - smoothstep(.00032,.00053+angleWidth*.83,offset);
     vec3 q = vec3(0.,1.,0.)+ray*along;
     float clearance = length(q-sun*min(0.,dot(q,sun)));
-    float lit = smoothstep(.914,1.064,clearance);
+    float lit = smoothstep(.993,1.007,clearance);
     float f = smoothstep(.0004,.003,abs(pole.y));
     colour = mix(vec3(1.45,1.27,1.03)*(.023+.977*lit),colour,f);
     a = mix(edge,a,f);
@@ -172,28 +142,29 @@ vec3 weather(vec3 base, vec3 air, vec3 d, vec3 backlight) {
   float lon = atan(d.x,d.z) / TAU;
   float lat = asin(min(1.,d.y)) / (PI*.5);
   vec2 wind = lon + cloudOffset - vec2(.00081,.00127)*seconds;
-  float high = texture(clouds,vec2(wind.x,1.-lat)).r;
-  vec2 low = texture(clouds,vec2(wind.y+.177,1.-lat*1.11)).gb;
-  float shade = clamp(low.g / max(.078,low.r),0.,1.);
-  float haze = smoothstep(.0,.102,d.y) * (1.-smoothstep(.72,.93,d.y));
+  float high = texture(clouds,vec2(wind.x,1.-lat),1.1).r;
+  vec2 uvCloud = vec2(wind.y+.177,1.-lat*1.11);
+  vec2 low = texture(clouds,uvCloud,.45).gb;
+  vec2 soft = textureLod(clouds,uvCloud,3.8).gb;
+  low = mix(low,soft,.36+.28*(1.-smoothstep(.085,.29,d.y)));
+  float shade = clamp(low.g/max(.12,low.r),0.,1.);
+  float haze = smoothstep(.0,.166,d.y) * (1.-smoothstep(.72,.93,d.y));
   float sunward = max(0.,dot(d,sun));
   float warm = smoothstep(-.168,-.032,sun.y)*(1.-smoothstep(.03,.25,sun.y));
   vec3 diffuse = mix(vec3(.019,.046,.11),vec3(.87,.95,1.),daylight);
   vec3 sunlight = mix(vec3(1.,.32,.11),vec3(1.,.97,.91),smoothstep(.01,.38,sun.y));
   float direct = smoothstep(-.067,.02,sun.y) * (1.+sunward*sunward*.77) * (.13+.87*illumination);
   diffuse *= .44+.56*illumination;
-  vec3 upper = .29*air + .24*diffuse + sunlight * (1.11*direct+.66*warm);
-  upper += vec3(.8,.165,.052)*twilight*(.19+.57*high);
-  vec3 lower = .19*air + .185*diffuse + sunlight*(.02+1.79*shade*shade)*direct;
-  float silver = (1.-low.r)*low.r;
-  lower += twilight*vec3(.52,.165,.053)*shade*shade;
-  // Thick cloud cores block the fine bands. The diffuse ice light
-  // reaches their edges even after the ground has gone dark.
-  lower += backlight*(.34+2.6*silver)*(1.-daylight);
-  lower += vec3(.54,.65,1.)*silver*(.018+.11*twilight);
-  lower += warm * mix(vec3(.033,.039,.096),vec3(1.35,.396,.125),shade*shade) * (.32+sunward*.6);
-  base = mix(base,upper, high*.31*haze);
-  return mix(base,lower, low.r*.972*haze);
+  // Diffuse sky fill on the shadowed underside. Keep the warm direct
+  // component on the sunward, lit parts, with air in front of both decks.
+  vec3 upper = .68*air + .25*diffuse + sunlight*(.74*direct+.21*warm);
+  vec3 lower = .46*air + diffuse*(.16+.38*shade);
+  lower += sunlight*(.09+1.52*shade*shade)*direct;
+  lower += warm*mix(vec3(.018,.021,.047),vec3(.69,.31,.16),shade*shade)*(.22+.78*sunward);
+  lower += backlight*.55*(1.-daylight);
+  float opacity = smoothstep(.035,.98,low.r);
+  base = mix(base,upper,high*.26*haze);
+  return mix(base,lower,opacity*.88*haze);
 }
 
 vec3 sky(vec3 d, bool reflected) {
@@ -202,7 +173,7 @@ vec3 sky(vec3 d, bool reflected) {
   vec3 halo;
   vec4 ring = rings(d,halo);
   vec3 beyond = ring.rgb * ring.a + halo;
-  if (night > 0.) beyond += stars(d) * night * (1.-ring.a);
+  if (night > 0.) beyond += stars(d) * smoothstep(.57,1.,night) * .43 * pow(1.-ring.a,3.) / (1.+48.*halo.r);
   float sep = distance(d,sun);
   float disk = reflected ? 0. : 1. - smoothstep(.0037,.00535,sep);
   vec3 glow = vec3(1.,.81,.59) * (.006/(.003+sep*sep) + .36*exp(-8.*sep));

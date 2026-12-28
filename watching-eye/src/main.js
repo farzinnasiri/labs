@@ -3,6 +3,7 @@ import { connectInput } from './input.js'
 import { makeRenderer } from './render.js'
 import { Presence } from './presence.js'
 import { BreathInput } from './breath.js'
+import { EyeSound } from './sound/index.js'
 import { clamp } from './math.js'
 import { FrameBudget, bufferSize } from './quality.js'
 
@@ -18,6 +19,7 @@ const hasMic = hasCamera && typeof AudioContext === 'function'
 const reduce = matchMedia('(prefers-reduced-motion: reduce)')
 const inspect = new URLSearchParams(location.search).has('inspect')
 const eye = new Eye({ seed: inspect ? 173 : undefined, reduced: reduce.matches })
+const sound = new EyeSound(eye,canvas)
 const gl = canvas.getContext('webgl2', {
   alpha: false, antialias: false, depth: false, stencil: false,
   preserveDrawingBuffer: false, powerPreference: 'high-performance',
@@ -59,6 +61,7 @@ const presence = new Presence((state,reason) => {
 })
 
 const breath = new BreathInput((state,reason) => {
+  sound.listening(state !== 'off')
   indicate(mic,'mic',state)
   if (state==='on' && !eye.held) eye.returnAt=0
   message(state==='on' ? instruction : reason,Boolean(reason))
@@ -82,7 +85,7 @@ function stopDevices() {
   breath.stop()
   message()
 }
-const {release,cues} = connectInput(canvas,eye,stopDevices)
+const {release,cues} = connectInput(canvas,eye,stopDevices,on=>sound.light(on))
 
 function sizeBuffer() {
   const w = Math.max(1, canvas.clientWidth), h = Math.max(1, canvas.clientHeight)
@@ -124,6 +127,7 @@ function tick(timestamp) {
     eye.blow(pressure)
   }
   eye.advance(clamp(delta * .001,0,.068))
+  sound.update()
   paint()
   if (inspect && delta > 0) {
     if (recent.length >= 720) recent.shift()
@@ -153,6 +157,7 @@ document.addEventListener('visibilitychange', () => {
 reduce.addEventListener('change', () => { eye.reduced = reduce.matches })
 
 function unavailable(message) {
+  sound.ready(false)
   camera.hidden = mic.hidden = true
   root.classList.add('fallback')
   root.classList.remove('live','invite')
@@ -177,6 +182,7 @@ async function initialize() {
     root.classList.add('live')
     camera.hidden = !hasCamera
     mic.hidden = !hasMic
+    sound.ready(true)
     run()
   } catch (error) {
     if (gl.isContextLost()) return

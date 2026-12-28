@@ -41,7 +41,7 @@ const scenes = {
 
 try {
   browser = await chromium.launch({channel:'chrome',headless:true,args:['--use-angle=metal']})
-  const page = await browser.newPage({viewport:{width:+process.env.WIDTH||1440,height:+process.env.HEIGHT||900},deviceScaleFactor:2,hasTouch:args.has('--smoke') || args.has('--water')})
+  const page = await browser.newPage({viewport:{width:+process.env.WIDTH||1440,height:+process.env.HEIGHT||900},deviceScaleFactor:2,hasTouch:args.has('--opening') || args.has('--smoke') || args.has('--water')})
   page.on('console',msg=>{
     if (msg.type()==='error' || msg.text().includes('GL_INVALID')) errors.push(msg.text())
     if (['error','warning'].includes(msg.type())) console.log(msg.type(),msg.text().slice(0,800))

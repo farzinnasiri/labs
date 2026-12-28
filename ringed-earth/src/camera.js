@@ -1,4 +1,4 @@
-import { DEG, clamp, wrap } from './astronomy.js'
+import { DEG, clamp } from './astronomy.js'
 import { framing, waterPoint } from './projection.js'
 import { atPlace } from './places.js'
 
@@ -6,7 +6,7 @@ export function camera(canvas, state, ui, reduced, splash) {
   const pointers = new Map()
   const aspect = () => innerWidth/innerHeight
   const getFrame = () => framing(innerWidth,innerHeight,goal.zoom)
-  let origin, pinching, ignoreTap = false, tapped = false, mode
+  let origin, pinching, ignoreTap = false, tapped = false
   let goal = {pan:state.pan,pitch:state.pitch,zoom:state.zoom}
   function touchWater(e) {
     if (reduced || !['venice','harbour','ocean'].includes(state.site.id)) return
@@ -37,22 +37,43 @@ export function camera(canvas, state, ui, reduced, splash) {
     return {x:e.clientX,y:e.clientY}
   }
   function startPoint(p) {
-    return {...p,...goal,...getFrame(),hour:state.hour,latitude:state.latitude}
+    return {...p,...goal,...getFrame()}
   }
   function pinch() {
     const [a,b] = pointers.values()
     return {x:(a.x+b.x)*.5,y:(a.y+b.y)*.5,distance:Math.max(4,Math.hypot(a.x-b.x,a.y-b.y))}
   }
+  // Same shifted Panini lens as view.glsl. Solve for the pitch that
+  // keeps the grabbed ray at the same elevation, then match its azimuth.
+  function direction(frame,x,y,pitch) {
+    const u = (x/innerWidth-.5)*frame.fx
+    const shift = clamp(pitch,-7,15)
+    const v = (.5-y/innerHeight)*frame.fy + Math.tan(shift*DEG)
+    const w = 1-u*u*.25
+    const tilt = (pitch-shift)*DEG
+    const z = w*Math.cos(tilt)-v*Math.sin(tilt)
+    return {alt:(v*Math.cos(tilt)+w*Math.sin(tilt))/Math.hypot(u,v,w),
+            az:Math.atan2(u,z)/DEG}
+  }
   function moveLook(start,x,y) {
     initial = false
-    goal.pan = start.pan-(x-start.x)*start.fx/innerWidth/DEG
-    goal.pitch = start.pitch+(y-start.y)*start.fy/innerHeight/DEG
     limits()
+    const frame = getFrame()
+    const anchor = direction(start,start.x,start.y,start.pitch)
+    let low = frame.minPitch, high = frame.maxPitch
+    for (let i=0;i<17;i++) {
+      const mid = (low+high)*.5
+      if (direction(frame,x,y,mid).alt<anchor.alt) low=mid
+      else high=mid
+    }
+    goal.pitch = (low+high)*.5
+    goal.pan = start.pan+anchor.az-direction(frame,x,y,goal.pitch).az
+    limits()
+    Object.assign(state,goal)
   }
   function beginLook() {
     pinching = startPoint(pinch())
-    mode = 'look'
-    ui.gesture(mode)
+    ui.gesture(true)
     tapped = false
   }
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
@@ -63,9 +84,10 @@ export function camera(canvas, state, ui, reduced, splash) {
     if (pointers.size===1) {
       ignoreTap = ui.dismiss() || e.button!==0
       tapped = true
+      sync()
+      initial = false
       origin = startPoint(position(e))
-      mode = e.button===2 || e.shiftKey ? 'look' : null
-      if (!mode && !ignoreTap) touchWater(e)
+      if (!ignoreTap) touchWater(e)
     } else if (pointers.size===2) beginLook()
   })
   canvas.addEventListener('pointermove',e=>{
@@ -77,25 +99,13 @@ export function camera(canvas, state, ui, reduced, splash) {
       moveLook(pinching,current.x,current.y)
     } else if (pointers.size===1) {
       const dx = e.clientX-origin.x, dy = e.clientY-origin.y
-      const first = tapped
       if (tapped) {
-        if (Math.hypot(dx,dy)<6) return
-        // Lock the gesture once. A slight vertical drift while moving the
-        // Sun must never tilt the camera, even after crossing midnight.
-        mode ??= Math.abs(dx)>Math.abs(dy) ? 'time' : 'latitude'
-        ui.gesture(mode)
+        if (Math.hypot(dx,dy)<4) return
+        ui.gesture(true)
         tapped = false
       }
-      if (mode==='time') {
-        ui.seek(wrap(origin.hour+6*dx/innerWidth,24),first)
-        touchWater(e)
-      } else if (mode==='latitude') {
-        // The same swipe must undo the previous one, even across zero.
-        const side = Math.sign(state.site.lat)
-        const latitude = clamp(origin.latitude+side*dy*68/innerHeight,-90,90)
-        ui.lift(Math.abs(latitude)<.46 ? 0 : latitude)
-        touchWater(e)
-      } else moveLook(origin,e.clientX,e.clientY)
+      moveLook(origin,e.clientX,e.clientY)
+      touchWater(e)
     }
   })
   function end(e) {
@@ -106,7 +116,6 @@ export function camera(canvas, state, ui, reduced, splash) {
     } else if (pointers.size===1) {
       const [p] = pointers.values()
       origin = startPoint(p)
-      mode = 'look'
     } else if (pointers.size===2) beginLook()
   }
   canvas.addEventListener('pointerup',end)

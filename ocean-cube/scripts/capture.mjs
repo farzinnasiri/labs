@@ -80,6 +80,11 @@ try {
     )
     if (!(await page.evaluate(() => typeof window.__pelagic?.advance === 'function')))
       throw new Error('Renderer startup failed')
+    if (has('sound')) {
+      // A real gesture is required before the Web Audio clock starts.
+      await page.keyboard.press('a')
+      await page.waitForFunction(() => window.__pelagic.sound.playing, undefined, { timeout: 7500 })
+    }
   }
   const advance = (n) => page.evaluate((n) => window.__pelagic.advance(n), n)
   await load(true)
@@ -402,6 +407,14 @@ try {
         },
       }
     }, count)
+    if (has('sound')) {
+      t.audio = await page.evaluate(() => {
+        const { sound } = window.__pelagic
+        return { playing: sound.playing, state: sound.context.state, seconds: sound.context.currentTime }
+      })
+      if (!t.audio.playing || t.audio.state !== 'running' || t.audio.seconds < count / 70)
+        throw new Error('Audio clock stopped during timing')
+    }
     t.before = before
     if (has('freezing') && (before.cold !== 0 || t.after.cold <= 0 || (count >= 240 && t.after.cold !== 1)))
       throw new Error('Freeze timing did not cover the expected phase')

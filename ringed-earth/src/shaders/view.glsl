@@ -93,7 +93,7 @@ void main() {
   rgb = pow(max(rgb,vec3(0.)),vec3(.4545));
   rgb = mix(vec3(dot(rgb,vec3(.23,.66,.11))),rgb,1.108);
   rgb = .009 + rgb * (.992 + .19 * (1.-rgb) * (2.*rgb-1.));
-  rgb += (texelFetch(grain,ivec2(gl_FragCoord.xy)&255,0).w-.5)*.007;
+  rgb += (texelFetch(grain,ivec2(gl_FragCoord.xy)&255,0).w-.5)*.0039;
   if (dissolve>0.) rgb = mix(rgb,textureLod(lastScene,uv,0.).rgb,dissolve);
   outColor = vec4(rgb,1.);
 }

@@ -14,7 +14,15 @@
 </head>
 <body>
   <main>
-    <canvas id="eye" tabindex="0" role="application" aria-label="An eye follows your movements. Hold for light, scroll or pinch to get closer. Use arrow keys, Space, plus and minus on a keyboard."></canvas>
+    <canvas id="eye" tabindex="0" role="application" aria-label="An eye follows your movements. Hold for light, scroll or pinch to get closer. Use arrow keys, Space, plus and minus on a keyboard. Press M to mute or unmute sound."></canvas>
+    <button id="sound" class="device" type="button" aria-label="Mute sound" aria-keyshortcuts="M" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 9h4l5-4v14l-5-4H3Z"/>
+        <path class="waves" d="M15.5 8.6a5.1 5.1 0 0 1 0 6.8M18.5 5.7a9.3 9.3 0 0 1 0 12.6"/>
+        <path class="cross" d="m16 9.5 5 5m-5 0 5-5"/>
+      </svg>
+    </button>
+    <div id="sound-help" class="explain" aria-hidden="true">Mute sound · M</div>
     <div id="hint" class="cue" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round">
         <circle cx="12" cy="12" r="4.25"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3m-3 6-2-2M6 6 5 5m14 0-2 2M7 17l-2 2"/>
