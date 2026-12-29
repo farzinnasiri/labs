@@ -1,6 +1,3 @@
-import { rehearse } from './take.mjs'
-import { verify } from './verify.mjs'
-import { profile } from './profile.mjs'
 import { chromium } from 'playwright-core'
 import { createServer, preview } from 'vite'
 import { mkdir, writeFile } from 'node:fs/promises'
@@ -35,6 +32,7 @@ try {
     hasTouch: has('touch'),
   })
   page.setDefaultTimeout(6500)
+  await page.addInitScript(() => localStorage.setItem('ocean-cube:guided', '1'))
   if (has('no-linear')) {
     // Exercise the alternate upload path without changing the app bundle.
     await page.addInitScript(() => {
@@ -133,11 +131,6 @@ try {
     await page.waitForFunction(() => getComputedStyle(document.querySelector('nav')).visibility === 'hidden')
   }
   await snap(opt('name') || 'still')
-  if (has('take')) {
-    const take = await rehearse({ page, advance, snap, width, height })
-    await writeFile(path.join(out, 'take.json'), JSON.stringify(take, null, 2) + '\n')
-    console.log('Rehearsed the recording guide', take.length, 'shots')
-  }
   if (has('facets')) {
     for (const [name, x, y, w, h] of [
       ['near', 0.558, 0.205, 0.093, 0.438],
@@ -334,28 +327,6 @@ try {
     const phase = await page.evaluate(() => window.__pelagic.water.ice.amount)
     if (phase < 0.44 || phase > 0.48) throw new Error('Expected the middle of the freeze')
     await snap('crystallizing')
-    const frozen = await page.evaluate(profile)
-    console.log('Freezing probe', frozen.isolated_total)
-    await writeFile(path.join(out, 'freezing.json'), JSON.stringify(frozen, null, 2) + '\n')
-  }
-  if (has('probe-impact')) {
-    if (has('ice')) {
-      const status = await page.evaluate(() => window.__pelagic.water.ice.amount)
-      if (!status) {
-        await page.keyboard.press('f')
-        await advance(228)
-      }
-    }
-    await page.keyboard.press('Space')
-    await advance(30)
-    const impact = await page.evaluate(profile)
-    console.log('Impact probe', impact.isolated_total)
-    await writeFile(path.join(out, 'impact.json'), JSON.stringify(impact, null, 2) + '\n')
-  }
-  if (has('profile') && !has('probe-impact')) {
-    const stats = await page.evaluate(profile)
-    console.log(stats)
-    await writeFile(path.join(out, 'profile.json'), JSON.stringify(stats, null, 2) + '\n')
   }
   if (has('time')) {
     await load(false)
@@ -423,10 +394,6 @@ try {
       throw new Error('Ice was not broken during timing')
     console.log(t)
     await writeFile(path.join(out, 'timing.json'), JSON.stringify(t, null, 2) + '\n')
-  }
-  if (has('verify')) {
-    const checks = await verify({ page, load, advance, snap, width, height })
-    await writeFile(path.join(out, 'checks.json'), JSON.stringify(checks, null, 2) + '\n')
   }
   if (errors.length) throw new Error(errors.length + ' console, request or page errors')
 } finally {

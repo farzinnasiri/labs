@@ -14,8 +14,8 @@ void main(){
   float age=uThermal.y;
   vec2 radial=center-uThermal.zw;
   float impact=smoothstep(.0,.16,age-.083*length(radial));
-  float dissolve=smoothstep(.63+.81*seed,3.2+2.28*seed,age);
-  float shrink=(1.-dissolve)*(1.-(.112+.148*seed)*impact);
+  float dissolve=smoothstep(.29+2.72*seed,1.18+4.27*seed,age);
+  float shrink=(1.-dissolve)*(1.-(.068+.22*(1.-seed))*impact);
   // During an interrupted freeze, only release plates inside the frozen band.
   shrink*=smoothstep(.07,.82,texture2D(uReleased,toField(center)).r);
   if(uThermal.x>.0)shrink*=1.-iceAt(center);
@@ -23,12 +23,16 @@ void main(){
   // floes can pitch and heave independently without crossing in plan.
   vec2 p=aRaft.zw;
   vec2 local=(aRaft.xy-p)*shrink;
+  // Ragged melting at the edge, staying within the shared fan.
+  local*=1.-dissolve*.39*(.5+.5*sin(dot(position.xz,vec2(26.,38.))+seed*8.));
   vec2 q=p+local;
   float phase=seed*23.+age*(1.16+.82*seed);
   vec4 sampleWave=water(p);
   vec2 slope=-sampleWave.gb;
   slope/=1.+.52*length(slope);
-  float bob=.004*sin(phase*3.)+.004*impact*seed;
+  vec2 pitch=vec2(cos(phase),sin(phase*1.73))*(.04+.102*seed)*impact;
+  slope+=pitch;
+  float bob=.008*sin(phase*3.)+.006*impact*seed;
   float lift=.009+.018*impact*exp(-age*2.13)*seed;
   float y=sampleWave.r+dot(local,slope)+position.y*shrink+lift+bob;
   // Rigid in the gentle motion, a little compliance in the surf keeps
@@ -38,7 +42,7 @@ void main(){
   // A fragment reflects as one piece even where the flexed underside
   // follows the shape of the wave beneath it.
   vSlope=mix(-slope,surface.gb,.18+.12*min(1.,uEnergy));
-  vPoint=vec3(q.x,min(.956,y-.023*dissolve),q.y);
+  vPoint=vec3(q.x,min(.956,y-.044*dissolve),q.y);
   vRest=position.xz;
   vPlate=vec3(aIce,seed);
   vLayer=-position.y/(.024+.024*seed);

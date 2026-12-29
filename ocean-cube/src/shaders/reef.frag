@@ -84,7 +84,7 @@ void main(){
   #endif
 
   // Sunlight is projected through the same animated water that draws the crest.
-  float light=shade(p,n);
+  float light=uShadows>0.?mix(1.,shade(p,n),uShadows):1.;
   float caustics=caustic(focusUV(p));
   float diffuse = max(dot(n,uSun),0.);
   float backlight = max(dot(-n,uSun),0.);
@@ -113,6 +113,26 @@ void main(){
   #ifndef FISH
     float trench=smoothstep(.0,.31,-p.y-.56)*smoothstep(-.5,.51,-p.z);
     col=mix(col,vec3(.006,.051,.131),trench*.87);
+    if(vInfo.x<1.5 && abs(vNormal.y)<.45){
+      vec2 section=vec2(p.x+p.z,p.y);
+      float height=sat((vInfo.z-.49)/.44);
+      float bed=height+.075*sin(section.x*11.)+.047*cos(section.x*23.+.6);
+      float seam=.091*exp(-sq((bed-.29)/.085))+.067*exp(-sq((bed-.64)/.073));
+      vec3 strata=mix(vec3(.497,.438,.335),vec3(.884,.837,.664),height)-seam;
+      vec2 cell=section*147.;
+      vec4 grain=noise4(floor(cell)+.5);
+      vec2 local=fract(cell)-.5+.29*(grain.xy-.5);
+      float grit=1.-smoothstep(.14,.46,length(local));
+      col=strata*(.888+.19*grain.z+.16*grit-.27*step(.91,grain.w));
+      // Small oval inclusions, with a bright upper lip and a buried edge.
+      vec2 grid=section*vec2(23.,31.);
+      vec4 shell=noise4(floor(grid)+.5);
+      vec2 q=fract(grid)-.5+.32*(shell.xy-.5);
+      q.y+=q.x*(shell.z-.5);
+      float stone=length(q*vec2(1.,1.24));
+      vec3 mineral=mix(vec3(.42,.369,.27),vec3(.98,.944,.82),shell.z);
+      col=mix(col,mineral+.37*q.y,(1.-smoothstep(.148,.26,stone))*step(.846,shell.w));
+    }
   #endif
   if (p.y > sea(p.xz)+.005) col *= vec3(1.09,.92,.78);
   if(uNight>.0){

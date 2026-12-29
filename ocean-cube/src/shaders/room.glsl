@@ -2,6 +2,14 @@
 // throughout a gesture. Only the cube's shadow and the pool of caustics move.
 uniform vec2 uRoomForward;
 uniform float uRoomScale;
+uniform vec3 uWindow;
+// A curved foot spreads the escaping rays between the water and air
+// directions. Weight the centre of that fan towards the denser medium.
+vec3 exitRay(){
+  return normalize(1.37*uSun+transpose(uFrame)*normalize(uWindowRay));
+}
+uniform sampler2D uCasters;
+uniform mat4 uLightClip;
 vec2 roomPlan(vec2 p) {
   vec2 across=vec2(uRoomForward.y,-uRoomForward.x);
   return vec2(dot(p,across),dot(p,uRoomForward));
@@ -11,6 +19,49 @@ float softBox(vec2 p, vec2 halfSize, float blur){
   vec2 q=abs(p)-halfSize;
   float dist=length(max(q,0.))+min(0.,max(q.x,q.y));
   return 1.-smoothstep(-blur,blur,dist);
+}
+
+// Projection onto the plane of the bay, relative to the brightest pane.
+// The same frame divides the direct light, its reflection and the shafts.
+vec2 paneAt(vec3 room,vec3 direction){
+  vec2 p=roomPlan(room.xz), d=roomPlan(direction.xz);
+  float t=(uWindow.z-p.y)/min(-.001,d.y);
+  return vec2(p.x,room.y)+t*vec2(d.x,direction.y)-uWindow.xy;
+}
+vec2 incoming(vec3 point){
+  return paneAt(uFrame*point+uCenter,uWindowRay);
+}
+vec2 windowSize(){
+  return vec2(1.17/uRoomScale,.94);
+}
+float muntin(vec2 p,float blur){
+  float bar=strip(p.x-.48/uRoomScale,.036/uRoomScale,blur);
+  vec2 wall=p+uWindow.xy;
+  float upper=smoothstep(-2.01/uRoomScale,-1.91/uRoomScale,wall.x)*max(strip(wall.x+.79/uRoomScale,.02,blur),strip(wall.y-1.82,.016,blur));
+  float lower=strip(wall.y-.37/uRoomScale,.024,blur);
+  return max(max(bar,upper),lower);
+}
+float opening(vec2 p,float blur){
+  vec2 size=windowSize();
+  float base=-uWindow.y-1.6;
+  float bay=softBox(p-vec2(0.,(size.y+base)*.5),vec2(size.x,(size.y-base)*.5),blur);
+  // A high row of panes continues over the desk, visible in the lid.
+  vec2 wall=p+uWindow.xy;
+  float upper=softBox(wall-vec2(-1.12/uRoomScale,1.96),vec2(1.28/uRoomScale,.72),blur);
+  return max(bay,upper);
+}
+float sunlight(vec2 p){
+  vec2 d=p*vec2(.76,1.21);
+  float core=exp(-dot(d,d)*1.46);
+  float width=windowSize().x;
+  float aperture=(1.-smoothstep(width-.08,width+.32,abs(p.x)))*(1.-smoothstep(.76,1.03,p.y));
+  return aperture*(1.-.43*strip(p.x-.48/uRoomScale,.031/uRoomScale,.13))*(.24+.76*core);
+}
+vec3 skyColor(){
+  return mix(vec3(1.,.91,.73),vec3(.31,.63,1.),uNight);
+}
+vec3 transmittedColor(){
+  return mix(vec3(.055,.582,.95),vec3(.043,.289,.73),uNight);
 }
 
 // Out-of-focus foliage outside the window. Several depths move through
@@ -33,33 +84,29 @@ vec3 rearWall(vec3 ro,vec3 rd){
   vec2 p=vec2(o.x+t*d.x,ro.y+t*rd.y);
   p*=uRoomScale;
   float x=p.x,y=p.y;
-  vec3 wall=mix(vec3(.43,.354,.269),vec3(.75,.7,.603),(1.-smoothstep(-3.3,5.4,x)));
-  wall*=.96+.054*blurNoise(p*1.6)+.14*smoothstep(-1.6,1.4,y);
-  float bay=1.-smoothstep(-1.88,-1.46,x);
-  float shade=greenery(p+vec2(.31,-.34));
-  vec3 garden=mix(vec3(1.13,1.18,1.018),vec3(.394,.479,.341),shade);
-  garden+=vec3(.39,.39,.33)*smoothstep(.57,.98,blurNoise(p*4.9))*.27;
-  // Scattered backlit leaves take on the rounded aperture of the lens.
-  for(int i=0;i<7;i++){
-    vec2 h=vec2(-4.83,1.18)+vec2(2.61,-2.36)*textureLod(uNoise,vec2(float(i)*.367,.548),0.).xy;
-    garden+=vec3(.115,.126,.095)*(1.-smoothstep(.051,.191,length(p-h)));
-  }
-  garden=mix(garden,vec3(.994,.988,.948),smoothstep(-1.7,.84,y)*.62);
-  float muntin=strip(x+4.41,.054,.21)+strip(x+2.38,.038,.15)+strip(y+1.04,.025,.17);
-  garden=mix(garden,vec3(.355,.37,.31),min(1.,muntin)*.72);
-  float frame=strip(x+1.969,.126,.176);
-  garden=mix(garden,vec3(.276,.241,.179),frame*.85);
-  wall=mix(wall,garden,bay);
-  // A shallow oak recess and a brushed brass reading lamp.
+  float bay=1.-smoothstep(-4.65,-2.14,x);
+  float shade=greenery(p*.42);
+  vec3 wall=mix(vec3(.172,.147,.116),vec3(.043,.062,.071),smoothstep(-3.,4.,x));
+  wall+=vec3(.115,.087,.054)*exp(-sq((x-3.38)/1.12));
+  wall*=.64+.32*smoothstep(-2.,.65,y)+.095*blurNoise(p*vec2(1.81,.49));
+  vec2 pane=paneAt(ro,rd);
+  float sill=softBox(pane+vec2(0.,uWindow.y),vec2(1.17/uRoomScale,2.15),.19/uRoomScale);
+  float bars=muntin(pane,.18/uRoomScale);
+  float leaves=greenery(p*.83);
+  vec3 sky=mix(vec3(.274,.373,.368),vec3(.991,.92,.758),.47+.36*shade+.12*leaves);
+  sky*=.84+.16*smoothstep(-.74,.47,pane.y);
+  wall+=vec3(.16,.131,.086)*bay;
+  wall=mix(wall,sky*(1.-sat(bars)*.66),sill);
+  wall+=vec3(.093,.092,.068)*opening(pane,.84/uRoomScale);
+  wall*=.88-.69*smoothstep(-.72,1.32,y);
+  float radiance=exp(-sq(pane.x/.57)-sq(pane.y/.63));
+  wall+=vec3(.416,.337,.226)*sill*radiance*(1.-sat(bars)*.8);
+  wall+=sill*vec3(.068,.063,.056)*greenery(p*.44+.61);
+  if(uNight<.001)return wall;
   float recess=smoothstep(2.07,2.38,x);
-  vec3 timber=mix(vec3(.25,.173,.104),vec3(.47,.35,.244),exp(-.614*abs(x-3.71)));
-  timber*=.92+.094*sin(x*18.)+.063*blurNoise(vec2(x*31.,y*.44));
   float shelf=1.-smoothstep(-.83,-.65,y);
-  timber*=1.-shelf*.62;
-  timber+=vec3(.16,.104,.062)*strip(y+.7,.041,.12);
-  wall=mix(wall,timber,recess);
-  float book=softBox(p-vec2(4.859,-.403),vec2(.36,.297),.173);
-  wall=mix(wall,vec3(.61,.53,.42),book*.73);
+  vec3 day=wall;
+  wall+=vec3(.12,.068,.018)*recess;
   float lampX=x-3.82;
   float height=y+.112;
   float stem=softBox(vec2(lampX,y+.36),vec2(.016,.247),.097);
@@ -85,6 +132,8 @@ vec3 rearWall(vec3 ro,vec3 rd){
   // A warm pool downlights the shelf, with a thin reflected highlight
   // along the shade. Keep the fixture dimmer than the moving water.
   vec3 dusk=wall*mix(vec3(.18,.22,.314),vec3(.094,.16,.28),bay);
+  dusk+=vec3(.037,.096,.204)*sill*(1.-sat(bars)*.88)*(.47+.53*leaves);
+  dusk+=vec3(.13,.29,.49)*sill*radiance*(1.-sat(bars)*.8);
   float lampCone=softBox(vec2(lampX,height+.358),vec2(.417-.44*height,.278),.204);
   dusk+=vec3(.344,.181,.076)*lampCone;
   float halo=exp(-2.9*length(vec2(lampX,height+.23)));
@@ -92,58 +141,82 @@ vec3 rearWall(vec3 ro,vec3 rd){
   dusk=mix(dusk,brass*vec3(.521,.46,.437)+vec3(.113,.06,.021)*oval,hood*.89);
   dusk+=vec3(.946,.623,.314)*(disc*.63+.15*base+.095*stem);
   dusk+=vec3(.229,.106,.049)*shelf*recess*exp(-abs(lampX)*1.34);
-  return mix(wall,dusk,uNight);
+  return mix(day,dusk,uNight);
 }
 
-// Reflection field with two tall banks of windows, a dark ceiling and warm
-// practicals. It is sampled again by the internal faces of the polished bevel.
+// A single tall window, reflected in the faces and refracted at the radius.
 vec3 studio(vec3 d){
   d=uFrame*d;
-  vec2 v=roomPlan(d.xz);
-  vec3 col=mix(vec3(.065,.067,.068),vec3(.45,.413,.34),smoothstep(-.24,.47,d.y));
-  col=mix(col,vec3(.612,.53,.446),smoothstep(.33,.86,-d.y));
-  vec2 q=vec2(v.y,d.y)/max(.001,-v.x);
-  float bay=softBox(q-vec2(-.156,.116),vec2(.86,.61),.051);
-  float bar=strip(q.x+.52,.019,.018)+strip(q.x-.09,.02,.026)+strip(q.y-.36,.016,.018);
-  col=mix(col,vec3(2.82,3.04,3.16)*(1.-.91*min(1.,bar)),bay);
-  vec2 w=vec2(d.x,d.y)/max(.001,d.z);
-  float tall=softBox(w-vec2(-.612,-.079),vec2(.316,.291),.033);
-  float mullion=strip(w.x+.608,.014,.013)+strip(w.y+.187,.008,.014);
-  col+=vec3(1.26,1.41,1.51)*tall*(1.-.91*sat(mullion));
-  // Static bright sources travel once across a pane as its angle changes.
-  vec2 door=vec2(w.x+.705,w.y-.27*w.x+.127);
-  float reflection=softBox(door,vec2(.114,.112),.021);
-  float panes=strip(door.x-.027,.007,.004)+strip(door.y+.031,.009,.007);
-  col+=vec3(2.18,2.38,2.41)*reflection*(1.-sat(panes)*.92);
-  vec2 ceiling=vec2(d.x,d.y)/max(.001,-d.z);
-  float skylight=softBox(ceiling-vec2(-.562,.276),vec2(.15,.077),.033);
-  float rib=strip(ceiling.x+.53,.012,.008)+strip(ceiling.y-.241,.009,.007);
-  col+=vec3(.876,.972,1.04)*skylight*(1.-sat(rib)*.92);
-  vec2 r=vec2(d.z,-d.y)/max(.001,d.x);
-  float stand=softBox(r-vec2(-2.586,.819),vec2(.108,.34),.091);
-  float specular=strip(r.x+2.886,.012,.039)*strip(r.y-.736,.189,.14);
-  col+=vec3(.637,.563,.439)*stand+vec3(1.53,1.66,1.68)*specular;
-  float key=softBox(w-vec2(.718,.574),vec2(.076,.48),.035);
-  col+=vec3(1.91,1.75,1.39)*key;
-  col+=vec3(1.47,1.51,1.43)*strip(d.y-.897,.046,.017)*strip(d.x+.12,.31,.06);
-  float spot=pow(sat(dot(d,normalize(vec3(.16,.56,.779)))),214.);
-  col+=vec3(2.79,1.84,.85)*spot;
-  return mix(col,col*vec3(.24,.337,.497)+vec3(1.18,.625,.24)*spot+vec3(.34,.18,.072)*stand,uNight);
+  vec3 col=mix(vec3(.082,.053,.035),vec3(.035,.056,.067),smoothstep(-.57,.14,d.y));
+  vec2 pane=paneAt(uCenter,d);
+  float window=opening(pane,.072);
+  float frame=muntin(pane,.035);
+  col+=vec3(.562,.624,.641)*window*(1.-sat(frame)*.96);
+  float edgeLight=exp(-sq((d.y-.448)/.054))*smoothstep(-.6,.09,d.z);
+  col+=vec3(1.96,2.15,2.24)*edgeLight;
+  col+=skyColor()*1.8*pow(sat(dot(normalize(uWindowRay),d)),62.);
+  col+=vec3(1.84,1.96,2.13)*exp(-sq((d.z-.13)/.055))*smoothstep(.2,.82,d.x);
+  return col*mix(white,vec3(.29,.48,.68),uNight);
 }
 
-float tableLight(vec2 p){
-  vec2 q=p*1.09;
-  if(max(abs(q.x),abs(q.y))>1.79)return 0.;
-  float c=caustic(q)*.24;
-  c+=.19*(caustic(q+vec2(.008,.003))+caustic(q-vec2(.008,.003)));
-  c+=.19*(caustic(q+vec2(-.003,.009))+caustic(q-vec2(-.003,.009)));
-  return c*(1.-smoothstep(1.48,1.78,max(abs(q.x),abs(q.y))));
+// The outside ray travels through air to the first actual glass face.
+// At that exit, continue toward the surface along the underwater ray.
+// Coordinates on the table and on the glass then share the same footprint.
+vec3 transmission(vec3 hit,vec3 timber,float penumbra){
+  if(penumbra<.001)return vec3(0.);
+  vec3 air=exitRay();
+  vec2 outer=slab(hit,1./air,1.);
+  float travel=max(0.,outer.x);
+  if(outer.y<=travel)return vec3(0.);
+  vec3 exitPoint=hit+air*travel;
+  vec3 source=toSurface(exitPoint);
+  vec2 limits=slab(exitPoint,1./uSun,edge);
+  float thick=max(.0,min(limits.y,dot(source-exitPoint,uSun))-limits.x);
+  float aperture=sqrt(penumbra)*smoothstep(.0,.48,thick)*smoothstep(.0,.39,outer.y-travel);
+  aperture*=1.-smoothstep(.72,1.19,max(abs(source.x),abs(source.z)));
+  aperture*=sunlight(incoming(source));
+  // Taper the image at grazing incidence instead of cutting a sharp
+  // rectangle into the wood where a ray just clips the glass.
+  vec3 separation=abs(cross(hit,air))/max(vec3(.001),abs(air.yzx)+abs(air.zxy));
+  aperture*=1.-smoothstep(.73,1.,max3(separation));
+  if(aperture<=.0)return vec3(0.);
+  vec4 w=water(source.xz);
+  vec2 bend=w.gb/(1.+length(w.gb)*1.5);
+  vec2 q=source.xz+.067*bend;
+  float distance=travel*.55;
+  aperture*=1.-smoothstep(.61,1.35,distance);
+  float softness=2.74+min(2.4,distance*.79)+1.55*uThermal.x;
+  vec2 uv=(uLightClip*vec4(exitPoint,1.)).xy*.5+.5;
+  uv+=.0047*bend;
+  vec3 occlusion=vec3(0.);
+  if(uShadows>0.)occlusion=textureLod(uCasters,uv,softness).rgb*.66
+    +textureLod(uCasters,uv,softness+1.25).rgb*.34;
+  float shade=uShadows*dot(occlusion,vec3(.36,.98,.85))*(1.-.33*uThermal.x);
+  float rim=max(abs(q.x),abs(q.y));
+  float lens=1.-smoothstep(.58,1.38,rim);
+  float concentrated=textureLod(uFoci,q/3.6+.5,1.38+distance*.79).r;
+  float glow=textureLod(uFoci,q/3.6+.5,3.8+distance).r;
+  float caustics=(.067+.51*glow+1.45*concentrated+.34*smoothstep(.31,.67,concentrated))*lens;
+  float energy=aperture*(.29+caustics*1.94)*(1.-shade)*exp(-.27*distance);
+  vec3 color=transmittedColor();
+  if(uThermal.x>.0){
+    float frost=.48*blurNoise(source.xz*4.5)+.33*blurNoise(source.xz*11.)+.19*blurNoise(source.xz*28.);
+    energy*=mix(1.,(.29+.91*frost)*(1.-smoothstep(.43,1.1,length(source.xz))),uThermal.x);
+    color=mix(color,vec3(.54,.83,1.),uThermal.x);
+  }
+  vec2 fringe=vec2(.0038,.0014);
+  vec2 tex=q/3.6+.5;
+  if(uRainbow==0.)return color*energy*(.47+timber*1.14);
+  float red=textureLod(uFoci,tex-fringe,1.49+distance*.78).r;
+  float blue=textureLod(uFoci,tex+fringe,1.49+distance*.78).r;
+  vec3 spectral=vec3(red-concentrated,.0,blue-concentrated)*vec3(.92,0.,.77);
+  return (color*energy+spectral*uRainbow*aperture*lens*(1.-shade)*(1.-uThermal.x)*(1.-.66*uNight))*(.47+timber*1.14);
 }
 
 // The wood and its pores use room coordinates, so the grain stays
 // anchored when the cube rolls, the viewpoint moves or the lens zooms.
 vec2 oakAxes(vec2 p){
-  vec2 q=vec2(p.x+.194*p.y,p.y-.194*p.x);
+  vec2 q=vec2(p.x-.314*p.y,p.y+.314*p.x);
   float bend=.087*sin(q.x*.896+.97*q.y)+.034*sin(q.x*1.89-.45*q.y);
   float figure=blurNoise(q*vec2(.54,3.8));
   q.y+=bend+.051*(figure-.5);
@@ -165,7 +238,7 @@ vec3 oak(vec2 p){
   float cut=.33*wide+.37*growth+.15*late+.15*ray;
   float focus=smoothstep(-3.12,.05,p.y);
   float tone=.55+(cut-.5)*(.319+.51*focus);
-  vec3 timber=mix(vec3(.625,.526,.414),vec3(.907,.839,.731),tone);
+  vec3 timber=mix(vec3(.34,.214,.137),vec3(.704,.522,.361),tone);
   vec2 knot=(q-vec2(-1.813,.686))*vec2(6.6,38.);
   float center=dot(knot,knot);
   timber*=1.-.166*exp(-center*2.7)-.067*exp(-sq((center-.82)/.32));
@@ -180,10 +253,10 @@ vec3 oakDetail(vec3 color,vec3 o,vec3 d){
   vec3 ro=uFrame*o+uCenter;
   float t=-(ro.y+1.)/rd.y;
   vec2 p=roomPlan((ro+rd*t).xz);
-  float focus=smoothstep(-3.08,.12,p.y)*(1.-smoothstep(2.11,4.69,abs(p.x)));
+  float focus=smoothstep(-2.2,-.18,p.y)*(1.-smoothstep(2.11,4.69,abs(p.x)));
   if(focus<.001)return color;
   vec2 q=oakAxes(p);
-  vec4 fibers=noise4(q*vec2(14.4,102.));
+  vec4 fibers=noise4(q*vec2(29.4,181.));
   float undulation=blurNoise(q*vec2(1.46,7.32));
   float phase=q.y*21.73+undulation*1.14+.21*blurNoise(q*vec2(3.47,20.8));
   // Irregular annual boundaries. Widen the band by the pixel footprint
@@ -195,10 +268,10 @@ vec3 oakDetail(vec3 color,vec3 o,vec3 d){
   float flow=blurNoise(vec2(q.x*3.93,q.y*57.6));
   vec4 pores=noise4(vec2(q.x*51.,q.y*184.+flow*.83));
   float flecks=smoothstep(.71,.95,pores.w)*(.36+.64*flow);
-  float grain=(fibers.r-.5)*.098+(pores.y-.5)*.119+.067*(flow-.5);
+  float grain=(fibers.r-.5)*.118+(pores.y-.5)*.155+.087*(flow-.5);
   float lineWeight=.39+.47*blurNoise(vec2(q.x*2.,q.y*13.))+.18*fibers.g;
   grain+=lineWeight*(.055*light-.119*dark)-.239*flecks;
-  return color*(1.+focus*vec3(.78,.97,1.08)*grain);
+  return color*(1.+focus*vec3(1.21,1.36,1.52)*grain);
 }
 
 vec3 desk(vec3 o,vec3 d){
@@ -210,44 +283,42 @@ vec3 desk(vec3 o,vec3 d){
   float boundary=p.y+.093*p.x+4.15;
   if(boundary<-.35 || rd.y>=0.)return rearWall(ro,rd);
   vec3 timber=oak(p);
-  float ray=p.x*.48-p.y*.87;
-  float sun=strip(ray-.51,1.27,1.3);
-  float blind=strip(ray-.34,.024,.32)+strip(ray-1.42,.074,.45);
+  vec2 gate=incoming(hit);
+  float sun=opening(gate,.81)*(1.-smoothstep(.15,1.43,gate.y));
+  float blind=muntin(gate,.36);
   float leaf=greenery(p*vec2(.85,.76)+vec2(.71,.18));
-  float dappling=(.44+.56*leaf)*sun;
-  vec3 daylight=mix(vec3(.68,.705,.744),vec3(1.178,1.15,1.075),dappling);
+  float dappling=(.29+.63*leaf)*sun+.13*exp(-sq((gate.x+1.14)/1.31));
+  vec3 daylight=mix(vec3(.316,.36,.404),vec3(1.42,1.22,1.02),dappling);
   daylight*=1.-.23*blind;
-  daylight+=vec3(.18,.178,.14)*smoothstep(1.1,3.4,-p.x);
-  vec3 night=vec3(.094,.128,.213)+vec3(.06,.099,.156)*dappling;
+  daylight+=vec3(.112,.09,.08)*smoothstep(1.1,3.4,-p.x);
+  vec3 night=vec3(.134,.216,.372)+vec3(.06,.099,.156)*dappling;
   night+=vec3(.21,.105,.038)*exp(-.32*length(p-vec2(2.4,-4.)));
   vec3 col=timber*mix(daylight,night,uNight);
-  float contact=length(max(abs(hit)-.994,0.));
-  // A displaced shadow of the footprint and a softer one cast by the reef.
-  vec3 incident=uSun/max(.28,uSun.y);
-  vec2 foot=hit.xz+incident.xz*(-.847-hit.y);
-  vec2 mid=hit.xz+incident.xz*(-.51-hit.y);
-  float shade=1.-smoothstep(.84,1.24,max(abs(foot.x),abs(foot.y)));
-  float penumbra=1.-smoothstep(.66,1.407,max(abs(mid.x),abs(mid.y)));
-  float diffuse=exp(-.64*dot(p-vec2(.14,.02),p-vec2(.14,.02)));
-  col*=1.-.27*shade-.19*penumbra-.18*diffuse;
-  float ao=1.-.64*exp(-contact*26.)-.26*exp(-contact*4.21);
-  vec2 refracted=hit.xz+incident.xz*(-.047-hit.y);
-  float falloff=exp(-3.59*length(max(abs(refracted)-.84,0.)));
-  float pool=tableLight(refracted*.856+vec2(.12,-.17));
-  pool+=.36*tableLight(refracted*vec2(.91,.859)-vec2(.21,.192));
-  float scatter=falloff*(.185+pool*.76)*exp(-.81*contact);
-  col+=mix(vec3(.176,.478,.421),vec3(.033,.456,.745),uNight)*scatter;
-  col+=mix(vec3(.018,.062,.047),vec3(.025,.092,.218),uNight)*exp(-3.21*contact);
+  float contact=max(0.,length(max(abs(hit)-.928,0.))-.072);
+  vec3 sunRay=transpose(uFrame)*uWindowRay;
+  // Project the box onto the three separating axes perpendicular
+  // to the sun. This keeps the soft silhouette continuous at any tilt.
+  vec3 extent=abs(sunRay.yzx)+abs(sunRay.zxy);
+  vec3 delta=(abs(cross(hit,sunRay))-extent)/max(extent,vec3(.01));
+  float width=.122+.247*smoothstep(.08,1.8,contact);
+  float occlusion=1.-smoothstep(-width,width,max3(delta));
+  vec2 offset=p-roomPlan(uCenter.xz)-vec2(.14,.02);
+  float diffuse=exp(-.69*dot(offset,offset)-.94*uCenter.y);
+  col*=1.-.68*occlusion-.21*diffuse;
+  float ao=1.-.55*exp(-contact*26.)-.44*exp(-contact*4.51);
+  if(uLight>.0)col+=uLight*transmission(hit,timber,occlusion);
+  float spill=exp(-3.37*contact)*smoothstep(-.4,.77,-dot(hit,sunRay)*.64)*smoothstep(.0,.13,contact)*sunlight(incoming(toSurface(hit)));
+  col+=uLight*mix(vec3(.026,.216,.204),vec3(.018,.083,.176),uNight)*spill*(.52+2.32*caustic(hit.xz));
   col*=ao;
-  if(contact<.72){
+  if(contact<.72 && uReflections>0.){
     vec3 up=vec3(uFrame[0].y,uFrame[1].y,uFrame[2].y);
     vec3 mirror=reflect(d,up);
     vec2 echo=slab(hit,1./mirror,1.);
     float span=smoothstep(-.089,.21,echo.y-max(0.,echo.x))*(1.-smoothstep(.08,.69,contact));
     float high=hit.y+mirror.y*max(echo.x,0.)+1.;
     float whisper=exp(-abs(high-.048)*17.)+.31*exp(-abs(high-.26)*7.);
-    col*=1.-span*.31*exp(-contact*2.7);
-    col+=mix(vec3(.19,.254,.215),vec3(.021,.086,.157),uNight)*whisper*span*.36;
+    col*=1.-uReflections*span*.31*exp(-contact*2.7);
+    col+=uReflections*mix(vec3(.19,.254,.215),vec3(.021,.086,.157),uNight)*whisper*span*.36;
   }
   if(boundary<.37)col=mix(rearWall(ro,rd),col,smoothstep(-.35,.37,boundary));
   return col;

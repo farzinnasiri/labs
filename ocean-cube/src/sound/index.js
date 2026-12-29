@@ -15,12 +15,12 @@ function isMuted() {
 // Never start an audio device before a gesture. The small compressed file
 // can travel after the opening frame, but decoding and context creation wait.
 export class OceanSound {
-  constructor(motion, engine) {
+  constructor(motion) {
     this.button = document.getElementById('sound')
     this.muted = isMuted()
     this.playing = false
     this.pending = []
-    this.field = new SoundField(motion, engine, (...cue) => this.cue(...cue), Math.random() * 2 ** 32)
+    this.field = new SoundField(motion, (...cue) => this.cue(...cue))
     this.reflect()
     this.button.addEventListener('click', (e) => {
       this.toggle()
@@ -92,7 +92,7 @@ export class OceanSound {
       const buffer = await context.decodeAudioData(file)
       if (this.failed) return
       this.asset = null
-      this.mix = new OceanMix(context, buffer, Math.random() * 2 ** 32)
+      this.mix = new OceanMix(context, buffer)
       this.start()
     } catch {
       this.disable()
@@ -147,13 +147,13 @@ export class OceanSound {
       return
     this.playing = true
     const { outputLatency = 0, baseLatency = 0 } = this.context
-    // The edits take another 8–13 ms to reach the audible attack. Keep
+    // The edits take another 4–6 ms to reach the audible attack. Keep
     // prediction short enough for someone to catch the falling cube.
-    this.field.motion.contactLead = Math.min(0.06, outputLatency + baseLatency + 0.011)
+    this.field.motion.contactLead = Math.min(0.06, outputLatency + baseLatency + 0.005)
     const t = this.context.currentTime
     this.mix.fade(true, t)
     for (const { cue, when } of this.pending) {
-      if (performance.now() - when < 560) this.mix.event(...cue, t + 0.01)
+      if (performance.now() - when < 75) this.mix.event(t + 0.01, ...cue)
     }
     this.pending.length = 0
   }
@@ -162,11 +162,12 @@ export class OceanSound {
     if (!this.context || this.failed || this.muted || this.hidden || document.hidden) return
     if (this.playing) {
       try {
-        this.mix.event(...cue, this.context.currentTime + (cue[0] === 'land' ? 0.001 : 0.004))
-      } catch {
+        this.mix.event(this.context.currentTime + 0.001, ...cue)
+      } catch (error) {
+        console.warn('Audio playback stopped', error.message)
         this.disable()
       }
-    } else if (cue[0] !== 'land') {
+    } else if (cue[0] === 'tap') {
       // Never replay an impact after a slow download or device interruption.
       this.pending.push({ cue, when: performance.now() })
       if (this.pending.length > 4) this.pending.shift()
@@ -201,8 +202,8 @@ export class OceanSound {
     if (!this.playing || dt <= 0) return
     try {
       this.field.update(dt)
-      this.mix.update(this.field, this.context.currentTime + 0.004)
-    } catch {
+    } catch (error) {
+      console.warn('Audio update stopped', error.message)
       // A broken audio device must never interrupt the rendering loop.
       this.disable()
     }

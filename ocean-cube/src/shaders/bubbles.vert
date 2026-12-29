@@ -8,6 +8,7 @@ void main(){
   gl_Position = projectionMatrix*viewMatrix*vec4(position,1.);
   float px = uSize.y*projectionMatrix[1].y*aTraits.x/gl_Position.w;
   vGlass=vec4(aTraits.y*min(px,1.), aTraits.z, px, aTraits.w);
+  if(gl_VertexID>=583)vGlass.x*=uSplashes;
   float diameter=max(1.25,px);
   if(aTraits.z>1.5){
     // Project velocity onto the image plane to stretch a sunlit droplet

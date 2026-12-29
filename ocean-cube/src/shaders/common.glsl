@@ -1,4 +1,10 @@
 uniform vec2 uInteriorSize;
+uniform float uLight;
+uniform float uShadows;
+uniform float uBeams;
+uniform float uSplashes;
+uniform float uReflections;
+uniform float uRainbow;
 uniform float uTime;
 uniform vec4 uThermal;
 uniform sampler2D uIceGrid;
@@ -9,6 +15,7 @@ uniform sampler2D uField;
 uniform sampler2D uNoise;
 uniform sampler2D uFoci;
 uniform vec3 uSun;
+uniform vec3 uWindowRay;
 uniform mat3 uFrame;
 uniform float uEnergy;
 
@@ -28,8 +35,14 @@ float caustic(vec2 p){
   float spread=.72+1.24*smoothstep(.13,.74,uEnergy);
   return textureLod(uFoci,p/3.6+.5,spread).r;
 }
+// Every point on a submerged ray samples the same patch of the
+// mean water surface, including when that plane cuts a tilted cube.
+vec3 toSurface(vec3 p){
+  vec3 up=vec3(uFrame[0].y,uFrame[1].y,uFrame[2].y);
+  return p+uSun*((.57*up.y-dot(p,up))/dot(up,uSun));
+}
 vec2 focusUV(vec3 p){
-  return p.xz - uSun.xz/max(uSun.y,.36) * ((p.y+.6)*.63);
+  return toSurface(p).xz;
 }
 // Fine, directional capillary waves ride the longer simulated swell.
 vec2 wind(vec2 p, float t){

@@ -1,24 +1,14 @@
 # Ocean Cube sound
 
-OpenAI’s native Sound generator made nine original takes for Ocean Cube. Seven covered sloshing water, individual drops, glass and sand, an underwater scene with a distant whale, and three textures of ice under stress. The other two captured a full glass decanter landing on wood and taps against the side of a thick glass vase. All sounds were generated for this project.
+The water cues use two recordings of liquid moving inside containers. Both creators released their work under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-The takes were trimmed into 47 clips, filtered to remove rumble and soften harsh transients, faded at the cuts and packed into [one mono MP3](src/sound/ocean.mp3) at 48 kHz and 128 kbps. The [edit list](src/sound/bank.js) leaves silence between clips to keep adjacent sounds separate during playback.
+- [Water Sloshing](https://freesound.org/people/vmgraw/sounds/235625/) by vmgraw, recorded in a small plastic bottle, supplies the six quieter movements and two of the stronger impacts.
+- [Sloshes In Big Bottle FF266.aif](https://freesound.org/people/martinimeniscus/sounds/199451/) by martinimeniscus supplies the brief impact at 3.695 seconds used for one of the strong surges.
 
-[Web Audio](src/sound/mix.js) places the clips in stereo and adds two short reflections. The [simulation](src/sound/field.js) controls which sounds play. Water speed and pressure move the wash from side to side, and still water is silent. The advancing ice front creaks, and the closing speed of neighboring floes estimates a knock. As the room darkens, the high sounds recede. The whale waits for calm water.
+Each cue uses one continuous excerpt from a high-quality MP3 preview. The edits convert the recordings to mono, soften sharp peaks, filter out rumble and fade the ends. There are no added drops, loops or pitch changes on the water.
 
-The [motion of the cube](src/motion.js) determines when the glass meets the desk. A steep release swings the opposite edge down faster. The knock is louder, deeper and panned toward that edge. A strong rebound can make one more quiet contact. The mixer pairs the wood with just the attack of the glass tap and briefly lowers the wash underneath. A hard wave against the glass can also excite a short, damped tap.
+The [sound field](src/sound/field.js) measures water moving toward each wall and the speed of the surface. Once a crest sounds, flow must ease or move across the cube before another can play. The [Web Audio mix](src/sound/mix.js) chooses among three takes for each of three impact strengths. A landing briefly lowers the water so the contact with the oak can be heard.
 
-To hear the mix, touch the cube and use **M** or the speaker to mute it. **H** hides the controls and leaves the sound alone.
+OpenAI’s Sound generator supplied the other thirteen [cuts](src/sound/bank.js) in the [mono MP3](src/sound/ocean.mp3). These include the 150 ms landing on oak, three glass taps, four stages of ice growth, two cracks, one break and two passages of loose chips.
 
-## Reproducing the listening test
-
-After installing dependencies, run the following with Google Chrome installed and port 5203 free.
-
-```sh
-pnpm build
-node scripts/sound-check.mjs --sync
-```
-
-The check plays the production build under `/ocean-cube/`, tests the controls and renders a 35-second stereo WAV in `.tmp/audio/`. It uses the same sound engine with repeatable timing and sample choices. The two-minute quiet-room check measures crossfades and repetition. Add `--listen` to save that longer WAV too.
-
-The [sync test](scripts/landing-check.mjs) uses a live AudioWorklet to find the first sample above 10% of each impact’s peak. Chrome’s output timestamps put those samples on the same clock as the rendered frames. The check compares them with the lowest point of each swing. It includes the browser’s estimate of output latency. It cannot measure the physical display or speakers. Prediction is limited to 60 ms so a slow wireless device can still lag.
+The first user gesture enables sound. M and the speaker toggle mute. H hides or restores the controls without changing the mix.

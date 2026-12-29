@@ -57,7 +57,7 @@ test('fixed steps produce similar slosh at different display rates', () => {
   assert.ok(rms(a.map((x, i) => x - b[i])) < 0.009)
 })
 
-test('adaptive resolution ignores a single stall and recovers after a sustained fast run', () => {
+test('sustained misses reduce effects before resolution and both recover on a fast run', () => {
   const q = new FrameBudget()
   const base = q.resize(1440, 900, 2)
   assert.ok(base > 1 && base < 2)
@@ -65,9 +65,14 @@ test('adaptive resolution ignores a single stall and recovers after a sustained 
   for (let i = 0; i < 59; i++) assert.equal(q.measure(16.7), 0)
   let changed = 0
   for (let i = 0; i < 60; i++) changed = q.measure(32)
+  assert.equal(changed, base)
+  assert.ok(q.factor < 1)
+  for (let i = 0; i < 60; i++) changed = q.measure(32)
   assert.ok(changed < base && changed > 0)
   for (let i = 0; i < 600; i++) changed = q.measure(16.7)
+  for (let i = 0; i < 600; i++) changed = q.measure(16.7)
   assert.equal(changed, base)
+  assert.equal(q.factor, 1)
 })
 
 test('spray samples face the descending slope and the wall film falls back after contact', () => {
@@ -163,4 +168,15 @@ test('undisturbed ripples stay below one thousandth of the cube height RMS', () 
     const wave = rms(heights.map((y) => y - LEVEL))
     assert.ok(wave > 0.0008 && wave < 0.002)
   }
+})
+
+test('a corner held against the lid goes still and drains when released', () => {
+  const w = new Water()
+  for (let i = 0; i < 360; i++) w.update(1 / 60, i / 60, 0.48, 0.28)
+  assert.ok(w.height(0.9, 0.9) > 0.945)
+  assert.ok(Math.abs(mean(w.h)) < 1e-6)
+  assert.ok(w.energy < 0.015)
+  assert.ok(Math.max(...w.foam) < 0.02)
+  for (let i = 0; i < 20; i++) w.update(1 / 60, 6 + i / 60, 0, 0)
+  assert.ok(w.energy > 0.1)
 })

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { windowLight } from './light.js'
 import { halfFieldUploads } from './fields.js'
 import { random, min, max } from './math.js'
 import { iceCells, frostTexture, fractureTexture, FloeGeometry } from './floes.js'
@@ -96,16 +97,23 @@ export class Engine {
     this.wave = target(1, true, true)
     this.drift = target(1)
     this.dive = target(704, true)
+    this.dive.texture.generateMipmaps = true
+    this.dive.texture.minFilter = T.LinearMipmapLinearFilter
+    this.inspection = new T.PerspectiveCamera()
     this.diveCam = new T.OrthographicCamera(-1.68, 1.68, 1.68, -1.68, 0.1, 7)
     this.diveCam.up.set(0, 0, -1)
     this.focus = target(896, false)
     this.focus.texture.generateMipmaps = true
     this.focus.texture.minFilter = T.LinearMipmapLinearFilter
     this.shadow = target(1024, true)
+    this.shadow.texture.generateMipmaps = true
+    this.shadow.texture.minFilter = T.LinearMipmapLinearFilter
     this.image = target(1, false, true)
     this.bloomTargets = Array.from({ length: 5 }, () => target(1))
     this.lightCam = new T.OrthographicCamera(-1.57, 1.57, 1.57, -1.57, 0.1, 7)
-    this.sun = new T.Vector3(-0.71, 1, -0.24).normalize()
+    this.sun = new T.Vector3()
+    this.windowRay = new T.Vector3()
+    this.submergedRay = new T.Vector3()
     const cells = iceCells()
     this.u = {
       uThermal: { value: new T.Vector4(0, 10, 0, 0) },
@@ -114,10 +122,19 @@ export class Engine {
       uIceGrid: { value: water.ice.field },
       uReleased: { value: water.ice.releaseField },
       uCracks: { value: water.ice.cracks },
+      uLight: { value: 1 },
+      uShadows: { value: 1 },
+      uBeams: { value: 1 },
+      uSplashes: { value: 1 },
+      uReflections: { value: 1 },
+      uRainbow: { value: 1 },
       uTime: { value: 0 },
       uRimSamples: { value: 5 },
+      uBeamSteps: { value: 14 },
       uRoomForward: { value: motion.forward },
       uRoomScale: { value: 1 },
+      uWindow: { value: new T.Vector3() },
+      uWindowRay: { value: this.windowRay },
       uNight: { value: 0 },
       uLume: { value: water.lume },
       uTaps: { value: motion.ripples },
@@ -134,6 +151,7 @@ export class Engine {
       uDrift: { value: this.drift.texture },
       uScene: { value: this.world.texture },
       uDepth: { value: this.world.depthTexture },
+      uCasters: { value: this.shadow.texture },
       uShadow: { value: this.shadow.depthTexture },
       uDiveClip: { value: new T.Matrix4() },
       uDiveScene: { value: this.dive.texture },
@@ -141,13 +159,14 @@ export class Engine {
       uLightClip: { value: new T.Matrix4() },
       uSun: { value: this.sun },
       uEye: { value: camera.position },
-      uPan: { value: motion.pan },
+      uPan: { value: motion.projection },
       uFrame: { value: motion.localToRoom },
       uView: { value: new T.Matrix3() },
       uClip: { value: new T.Matrix4() },
       uCenter: { value: motion.center },
       uRange: { value: new T.Vector2(camera.near, camera.far) },
       uSize: { value: new T.Vector2() },
+      uInteriorScale: { value: new T.Vector2() },
       uInteriorSize: { value: new T.Vector2() },
       uFov: { value: new T.Vector2() },
     }
@@ -259,7 +278,9 @@ export class Engine {
         depthWrite: false,
         forceSinglePass: true,
       }),
+      make(waveVert, waveFrag, { defines: { SHEET: 1 } }),
     )
+    this.waveMesh.add(this.bubbles.sheets)
     this.plankton = new Plankton(
       this.air,
       make(planktonVert, planktonFrag, {
@@ -277,25 +298,32 @@ export class Engine {
       this.shoals.disturb(x, z, strength)
       if (depth !== undefined && depth < water.height(x, z) - 0.1) {
         this.bubbles.plume(x, z, depth)
-      } else this.bubbles.burst(x, z, strength, water)
+      } else if (this.u.uSplashes.value) this.bubbles.burst(x, z, strength, water)
     }
     // The light sees the same fin, tail and leaf deformation as the eye.
-    const empty = 'void main(){gl_FragColor=vec4(0.);}'
-    this.casters = [this.reef, this.whale.mesh, ...this.school.groups.slice(0, 2)].map((mesh, index) => ({
-      mesh,
-      surface: mesh.material,
-      depth: make(index === 1 ? whaleVert : reefVert, empty, {
-        colorWrite: false,
-        defines: index > 1 ? { FISH: 1 } : {},
-      }),
-    }))
+    // Depth is used by the reef and volume. The colour attachment carries
+    // caster coverage for the softer, longer projection onto the table.
+    this.lightCam.layers.enable(1)
+    this.casters = [this.reef, this.whale.mesh, ...this.school.groups, this.shoals.mesh].map((mesh, i) => {
+      const kind = i === 0 ? '1.,0.,0.' : i === 1 ? '0.,1.,0.' : '0.,0.,1.'
+      const vertex = i === 1 ? whaleVert : mesh === this.shoals.mesh ? shoalsVert : reefVert
+      return {
+        mesh,
+        surface: mesh.material,
+        depth: make(vertex, `void main(){gl_FragColor=vec4(${kind},1.-gl_FragCoord.z);}`, {
+          defines: i > 1 && vertex === reefVert ? { FISH: 1 } : {},
+        }),
+      }
+    })
   }
 
   crop(sx, sy) {
     // Only the central square can contain the cube. Crop all three aligned
     // buffers, keeping identical pixel centers and the full camera projection.
     this.expanded = this.motion.zoom > 1.001
-    const cap = this.expanded ? Math.max(sx, sy) : Math.ceil((sx < sy ? 1.61 : 1.13) * Math.min(sx, sy))
+    const shift = this.motion.frameOffset
+    const limit = (sx < sy ? 1.61 : 1.13) * Math.min(sx, sy)
+    const cap = this.expanded ? Math.max(sx, sy) : Math.ceil(limit + shift.x * sx + shift.y * sy)
     const dx = Math.max(0, Math.floor((sx - cap) / 2)),
       dy = Math.max(0, Math.floor((sy - cap) / 2))
     const iw = sx - 2 * dx,
@@ -312,7 +340,11 @@ export class Engine {
     // Reuse both geometries on recovery instead of reuploading every tier.
     // Keep the rear window within a narrow phone view while the camera
     // moves around to face the larger front pane.
-    this.u.uRoomScale.value = 1 + 1.53 * this.motion.portrait
+    const portrait = this.motion.portrait
+    this.u.uRoomScale.value = 1 + 1.53 * portrait
+    windowLight(this.motion.forward, this.u.uRoomScale.value, this.u.uWindow.value,
+      this.windowRay, this.submergedRay)
+    this.u.uBeamSteps.value = quality > 0.9 ? 18 : quality > 0.7 ? 10 : 6
     this.u.uRimSamples.value = quality > 0.9 ? 5 : quality > 0.7 ? 3 : 1
     if (quality < 0.85) {
       this.simpleSurface ??= new T.PlaneGeometry(1, 1, 111, 111)
@@ -351,7 +383,7 @@ export class Engine {
     this.school.update(dt, time, this.motion, this.whale)
     this.shoals.update(dt, time, this.motion, this.whale)
     this.sediment.update(dt, time, this.motion)
-    this.bubbles.update(dt, time, this.motion)
+    this.bubbles.update(dt, time, this.motion, this.u.uSplashes.value)
     this.plankton.update(dt, time, this.motion.night, this.school, this.whale)
   }
 
@@ -378,9 +410,8 @@ export class Engine {
     u.uEnergy.value = water.energy
     u.uView.value.setFromMatrix4(camera.matrixWorld)
     u.uClip.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-    const dir = new T.Vector3(-0.71, 1, -0.24).normalize().applyQuaternion(rotation.clone().invert())
-    {
-      this.sun.copy(dir)
+    this.sun.copy(this.submergedRay).applyQuaternion(rotation.clone().invert())
+    if (u.uShadows.value > 0) {
       this.lightCam.position.copy(this.sun).multiplyScalar(3.2)
       this.lightCam.lookAt(0, 0, 0)
       this.lightCam.updateMatrixWorld()
@@ -393,10 +424,22 @@ export class Engine {
     }
     r.setRenderTarget(this.focus)
     r.render(this.focusMesh, camera)
+    // At close range the bevel refracts geometry beyond the screen.
+    // Widen the three aligned passes without growing their render targets.
+    let inside = camera
+    const scale = u.uInteriorScale.value.copy(u.uSize.value).divide(u.uInteriorSize.value)
+    if (this.expanded) {
+      inside = this.inspection.copy(camera, false)
+      const width = 1 - Math.min(0.19, (this.motion.zoom - 1) * 0.19)
+      scale.multiplyScalar(width)
+      const projection = inside.projectionMatrix.elements
+      for (const i of [0, 5, 8, 9]) projection[i] *= width
+      inside.projectionMatrixInverse.copy(inside.projectionMatrix).invert()
+    }
     r.setRenderTarget(this.wave)
-    r.render(this.waveMesh, camera)
+    r.render(this.waveMesh, inside)
     const center = new T.Vector3(0, 0.15, 0)
-    const v = camera.position.clone().normalize().multiplyScalar(0.751)
+    const v = camera.position.clone().normalize().multiplyScalar(0.498)
     v.y = Math.sqrt(1 - v.x * v.x - v.z * v.z)
     this.diveCam.position.copy(center).addScaledVector(v, 3.8)
     this.diveCam.lookAt(center)
@@ -406,9 +449,9 @@ export class Engine {
     r.render(this.scene, this.diveCam)
     this.reef.geometry = this.reefSurfaces.full
     r.setRenderTarget(this.world)
-    r.render(this.scene, camera)
+    r.render(this.scene, inside)
     r.setRenderTarget(this.drift)
-    r.render(this.air, camera)
+    r.render(this.air, inside)
     r.setRenderTarget(this.backdrop)
     r.render(this.environment, camera)
     r.setRenderTarget(this.image)
