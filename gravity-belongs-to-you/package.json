@@ -7,7 +7,7 @@
     "dev": "vite --port 5211 --strictPort",
     "build": "vite build",
     "preview": "vite preview --port 5211 --strictPort",
-    "assets": "node tools/fetch.mjs && node tools/build-assets.mjs && node tools/bake.mjs && node tools/settle.mjs"
+    "assets": "node tools/fetch.mjs && node tools/build-assets.mjs && node tools/bake.mjs && node tools/settle.mjs && node tools/build-sounds.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-simd-compat": "^0.21.0"

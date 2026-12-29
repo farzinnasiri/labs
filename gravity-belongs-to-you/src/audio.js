@@ -1,5 +1,5 @@
-import { synth } from './synth.js';
-// All sound is synthesised here. Short sounds are modelled as struck resonators and rendered to buffers once at start;
+import SOUNDS from './sounds.json';
+// All sound is synthesised. Short sounds are modelled as struck resonators (synth.js), rendered once by tools/build-sounds.mjs and shipped;
 // dense textures (hundreds of books, blocks, bricks, shards) are loops made of hundreds of those hits; the well is a saturated sub
 // with an endlessly rising Shepard tone. Every method takes its time from t(), so the same code can be rendered offline.
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, bump = (x, a, b, c, d) => sm(a, b, x) * (1 - sm(c, d, x));
@@ -9,24 +9,26 @@ const M = new Set(['ceramic', 'glass', 'stone', 'brass', 'wood', 'book', 'cloth'
 export class Sound {
   constructor() { this.on = true; this.log = null; this.budget = 0; this.last = 0; this.n = 0; this.level = {}; }
   t() { return this.now ?? this.ctx.currentTime + .004; }
-  start() { this.wanted = true; if (!this.ctx) return; if (this.ctx.state === 'suspended') this.ctx.resume(); if (!this.live) { this.live = true; this.nextTick = this.t() + .6; } }
+  start() { this.wanted = true; const d = this.ctx ?? this.device; if (d?.state === 'suspended') d.resume(); if (!this.ctx) return; if (!this.live) { this.live = true; this.n = 2; this.nextTick = this.t() + .6; this.L.fire.g.setTargetAtTime(.34, this.ctx.currentTime, .025); } } // the room is heard at once, the rest of the bed follows the hold
   open() { const C = window.AudioContext || window.webkitAudioContext; if (C) this.device = new C(); } // opening the audio device can take a third of a second: do it while loading
   // builds the whole graph ahead of time; the first press only has to resume it
-  fill(c, data) { this.B ??= {}; for (const n in data) { const d = data[n], b = this.B[n] = c.createBuffer(d.length, d[0].length, 48000); d.forEach((x, i) => b.copyToChannel(x, i)); } }
-  reverb(c, name) { const v = c.createConvolver(); v.buffer = this.B[name]; return (this.V ??= {})[name] = v; }
-  prepare(data, ctx) {
-    const c = this.ctx = ctx ?? this.device; if (!c) return; this.fill(c, data);
+  fill(c, data) { this.B ??= {}; for (const n in data) { const d = data[n], b = this.B[n] = c.createBuffer(d.length, d[0].length, 48000); d.forEach((x, i) => b.copyToChannel(x, i)); this.late?.[n]?.(b); } }
+  // one of the shipped files, decoded beside the page and cut into its sounds, a little at a time
+  async load(file, bytes, nap) { const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, a = await new Promise((ok, no) => new O(2, 1, 48000).decodeAudioData(bytes, ok, no)), ch = Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i)); let p = 0, m = 0, size = 0, part = {}; for (let i = 0; i < SOUNDS.pulse + 3000; i++) if (Math.abs(ch[0][i]) > m) { m = Math.abs(ch[0][i]); p = i; }
+    const at = SOUNDS.files[file], off = p - SOUNDS.pulse; for (const n in at) { const s = at[n][0] + off; part[n] = ch.map(d => d.subarray(s, s + at[n][1])); size += at[n][1] * ch.length; if (size > 3e5) { this.fill(this.device, part); part = {}; size = 0; await nap(); } } this.fill(this.device, part); }
+  prepare(ctx) { // needs the noise beds; everything else may come later
+    const c = this.ctx = ctx ?? this.device; if (!c) return; this.late = {};
     const G = (v, to) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; }, F = (type, f, q, to) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; if (to) b.connect(to); return b; };
     // master: duck -> compressor -> soft ceiling
     const cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = (i / 1024 - 1) * 1.6; cv[i] = .80 * Math.tanh(x / .80); } const lim = c.createWaveShaper(); lim.curve = cv; lim.oversample = '4x'; const pre = G(1 / 1.6, lim); lim.connect(c.destination); this.vol = G(this.on ? 1 : 0, pre);
     const cmp = c.createDynamicsCompressor(); cmp.threshold.value = -11; cmp.knee.value = 12; cmp.ratio.value = 2.6; cmp.attack.value = .006; cmp.release.value = .22; cmp.connect(G(.72, this.vol)); this.duck = G(1, cmp); this.dc = F('highpass', 34, .6, F('highpass', 30, .8, this.duck));
     // buses: things (muffled when the air is gone), well, reverbs
     this.air = F('lowpass', 19000, .4, this.dc); this.things = G(1, this.air); this.wellBus = G(1, this.dc);
-    const rv = (n, to) => { const v = this.V?.[n] ?? this.reverb(c, n); v.connect(to); return v; }; this.roomIn = G(.42, rv('irRoom', this.air)); this.hallG = G(.9, this.dc); this.hallIn = G(0, rv('irHall', this.hallG)); this.things.connect(this.roomIn); this.things.connect(this.hallIn); this.wellSend = G(.0, this.hallIn); this.wellBus.connect(this.wellSend);
+    const rv = (n, to) => { const v = c.createConvolver(); v.connect(to); if (this.B[n]) v.buffer = this.B[n]; else this.late[n] = b => { v.buffer = b; }; return v; }; this.roomIn = G(.42, rv('irRoom', this.air)); this.hallG = G(.9, this.dc); this.hallIn = G(0, rv('irHall', this.hallG)); this.things.connect(this.roomIn); this.things.connect(this.hallIn); this.wellSend = G(.0, this.hallIn); this.wellBus.connect(this.wellSend);
     // looped textures
-    const loop = (buf, to, f) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; const g = G(0, to); if (f) s.connect(f), f.connect(g); else s.connect(g); s.start(0, R() * buf.duration); return { s, g: g.gain, r: s.playbackRate, f }; }; this.L = {};
-    for (const k of ['flutter', 'parquet', 'brick', 'glass', 'plaster', 'paper']) this.L[k] = loop(this.B['loop_' + k], this.things); this.L.rev = loop(this.B.loop_rev, this.things);
-    this.L.fire = loop(this.B.brown, this.things, F('lowpass', 420, .5)); this.L.wind = loop(this.B.pink, this.wellBus, F('bandpass', 240, 1.1)); this.L.roar = loop(this.B.brown, this.wellBus, F('lowpass', 120, .9)); this.L.hiss = loop(this.B.pink, this.things, F('highpass', 2600, .5));
+    const loop = (n, to, f) => { const g = G(0, to), l = { g: g.gain, f, r: { setTargetAtTime(v) { this.v = v; } } }; if (f) f.connect(g); const go = (b, soft) => { const s = c.createBufferSource(); s.buffer = b; s.loop = true; let q = s; if (soft) { q = G(0); s.connect(q); q.gain.setValueAtTime(0, c.currentTime); q.gain.linearRampToValueAtTime(1, c.currentTime + .25); s.playbackRate.value = l.r.v ?? 1; } q.connect(f ?? g); s.start(0, R() * b.duration); l.r = s.playbackRate; }; if (this.B[n]) go(this.B[n]); else this.late[n] = b => go(b, true); return l; }; this.L = {};
+    for (const k of ['flutter', 'parquet', 'brick', 'glass', 'plaster', 'paper']) this.L[k] = loop('loop_' + k, this.things); this.L.rev = loop('loop_rev', this.things);
+    this.L.fire = loop('brown', this.things, F('lowpass', 420, .5)); this.L.wind = loop('pink', this.wellBus, F('bandpass', 240, 1.1)); this.L.roar = loop('brown', this.wellBus, F('lowpass', 120, .9)); this.L.hiss = loop('pink', this.things, F('highpass', 2600, .5));
     // the well: sub with harmonics that small speakers can carry
     const sh = c.createWaveShaper(); const k2 = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; k2[i] = Math.tanh(x * 2.6 + .25) - Math.tanh(.25); } sh.curve = k2; sh.oversample = '2x'; this.subG = G(0, F('lowpass', 260, .6, this.wellBus)); sh.connect(this.subG); this.sub = [[1, .55], [1.007, .4], [1.5, .16]].map(([m, a]) => { const o = c.createOscillator(); o.frequency.value = 36.7 * m; o.connect(G(a, sh)); o.start(); o.m = m; return o; });
     this.shepG = G(0, this.wellBus); this.shep = Array.from({ length: 7 }, (_, i) => { const o = c.createOscillator(), p = c.createStereoPanner(), g = G(0, p); p.pan.value = (i % 2 ? 1 : -1) * .1 * i; p.connect(this.shepG); o.type = 'triangle'; o.connect(g); o.start(); return { o, g: g.gain }; }); this.padG = G(0, this.dc); this.padH = G(.8, this.hallIn); this.padG.connect(this.padH); this.pad = [55, 82.4, 110, 164.8, 220, 246.9, 329.6, 440].map((f, i) => { const g = G(0, this.padG); for (const d of [-1.4, 1.7]) { const o = c.createOscillator(); o.type = i < 3 ? 'triangle' : 'sine'; o.frequency.value = f * 2 ** (d / 1200 * 2.5); o.connect(g); o.start(); } return g.gain; }); this.phase = 0; this.tick = 0; this.nextTick = this.t() + .6; this.nextCreak = 0; this.nextSpark = 0; this.silent = 0;
@@ -78,4 +80,4 @@ export class Sound {
   ev2(n, a) { const l = this.log; this.log = null; this.ev(n, a); this.log = l; }
 }
 // The same sounds, rendered faster than real time from a log of what happened
-export async function renderOffline(log, seconds, sr = 48000) { const c = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr), s = new Sound(); s.now = 0; s.prepare(synth(sr), c); s.live = true; for (const [t, f, a] of log) { if (t < 0 || t > seconds - .01) continue; s.now = t; s[f](...a); } return c.startRendering(); }
+export async function renderOffline(log, seconds, B, sr = 48000) { const c = new OfflineAudioContext(2, Math.ceil(seconds * sr), sr), s = new Sound(); s.now = 0; s.B = B; s.prepare(c); s.live = true; for (const [t, f, a] of log) { if (t < 0 || t > seconds - .01) continue; s.now = t; s[f](...a); } return c.startRendering(); }

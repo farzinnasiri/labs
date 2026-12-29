@@ -1,2 +1,2 @@
-import { synth } from './synth.js';
-onmessage = ({ data }) => { const B = synth(data); postMessage(B, [...new Set(Object.values(B).flat().map(a => a.buffer))]); };
+import { beds } from './synth.js';
+onmessage = ({ data }) => { const B = beds(data); postMessage(B, Object.values(B).flat().map(a => a.buffer)); };

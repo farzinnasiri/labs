@@ -6,7 +6,7 @@ const M = {
   cloth: [70, [1], .05, .7, 330, .07, 52, .8], rubber: [165, [1, 2.02], .11, .25, 700, .02, 80, .5], fruit: [150, [1, 1.7], .035, .6, 700, .025, 90, .6],
   parquet: [690, [1, 1.93, 2.84, 4.1], .042, .40, 2600, .010, 170, .35], brick: [430, [1, 1.33, 1.91, 2.72], .036, .85, 2300, .028, 120, .6], plaster: [260, [1, 1.7], .02, 1.1, 2900, .040, 105, .35], paper: [900, [], .01, 1, 5200, .028, 0, 0] };
 
-// Renders every short sound and texture once. Pure arithmetic, so it runs in a worker while the page loads.
+// Renders every short sound and texture. Takes seconds, so it runs once, in tools/build-sounds.mjs, and the result is shipped.
 export function synth(sr) {
     const B = {}, buf = (n, d) => B[n] = d, S = s => new Float32Array(Math.ceil(s * sr));
     const strike = (mat, hz = 1, len) => { const [f0, md, dec, nz, lp, nd, th, tl] = M[mat], d = S(len ?? Math.min(2.4, Math.max(.12, dec * 5 + .05))), n = d.length; md.forEach((m, i) => { const f = f0 * hz * m * (1 + (R() - .5) * .05), a = (.55 + R() * .6) / (1 + i * .55) * .5, k = Math.exp(-1 / (sr * dec * (1.1 - .1 * i) / Math.sqrt(hz))), w = 2 * Math.PI * f / sr; if (f > 15000) return; let e = a; const p = R() * .6; for (let j = 0; j < n; j++) { d[j] += Math.sin(w * j + p) * e; e *= k; } });
@@ -27,6 +27,12 @@ export function synth(sr) {
     buf('loop_flutter', dense('paper', 4.1, 520, .16, .5, .004)); { const b = dense('book', 4.1, 90, .9, 1.8), f = B.loop_flutter; for (let ch = 0; ch < 2; ch++) { const x = f[ch]; for (let j = 0; j < x.length; j++) x[j] = x[j] * .8 + b[ch][j] * .55; } }
     buf('loop_parquet', dense('parquet', 5.3, 330, .55, 1.9)); buf('loop_brick', dense('brick', 5.9, 240, .45, 1.7)); buf('loop_glass', dense('glass', 4.7, 260, 1.2, 4)); buf('loop_plaster', dense('plaster', 4.3, 260, .5, 1.6)); buf('loop_paper', dense('paper', 3.7, 420, .3, .9, .003));
     { const a = B.loop_parquet, b = B.loop_brick, g = B.loop_flutter, n = Math.min(a[0].length, b[0].length, g[0].length), d = [0, 1].map(ch => { const o = new Float32Array(n), A = a[ch], Bq = b[ch], Q = g[ch]; for (let j = 0; j < n; j++) { const e = Math.min(1, j / 2000, (n - j) / 2000); o[n - 1 - j] = (A[j] * .6 + Bq[j] * .5 + Q[j] * .6) * e; } return o; }); buf('loop_rev', norm(d, .8)); }
+    return B;
+}
+
+// The noise beds and the rooms: a few milliseconds of arithmetic, too large to be worth a download. Made on every visit
+export function beds(sr) {
+    const B = {}, buf = (n, d) => B[n] = d, S = s => new Float32Array(Math.ceil(s * sr)), norm = (ch, peak) => { let m = 1e-6; for (const d of ch) for (const v of d) m = Math.max(m, Math.abs(v)); for (const d of ch) for (let j = 0; j < d.length; j++) d[j] *= peak / m; return ch; };
     { const p = [S(6), S(6)], b = [S(6), S(6)]; for (let ch = 0; ch < 2; ch++) { let y = 0, b0 = 0, b1 = 0, b2 = 0; const n = p[ch].length; for (let j = 0; j < n; j++) { const w = R() * 2 - 1; b0 = .99765 * b0 + w * .099; b1 = .963 * b1 + w * .2965; b2 = .57 * b2 + w * 1.0527; p[ch][j] = (b0 + b1 + b2 + w * .1848) * .2; y = y * .996 + w * .05; b[ch][j] = y; } for (const d of [p[ch], b[ch]]) { const f = 4000; for (let j = 0; j < f; j++) { const u = j / f; d[j] = d[j] * Math.sqrt(u) + d[n - f + j] * Math.sqrt(1 - u); } } } const cut = d => d.map(x => x.slice(0, x.length - 4000)); buf('pink', norm(cut(p), .7)); buf('brown', norm(cut(b), .7)); }
       const ir = (len, k, lp) => { const b = [S(len), S(len)]; for (let ch = 0; ch < 2; ch++) { const d = b[ch]; let y = 0; for (let i = 0; i < d.length; i++) { const u = i / sr, a = lp * Math.exp(-u * k * .35); y += (R() * 2 - 1 - y) * a; d[i] = y * Math.exp(-u * k) * Math.min(1, i / (sr * .002)); } for (const [ms, g] of [[7 + ch * 2, .5], [13 - ch, .4], [19 + ch * 3, .33], [31 - ch * 2, .25]]) d[Math.floor(ms * sr / 1000)] += g * .5; } return b; };
     B.irRoom = ir(.95, 7.2, .55); B.irHall = ir(6.5, 1.05, .30);
