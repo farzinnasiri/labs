@@ -3,7 +3,7 @@
 import { execFileSync as run } from 'node:child_process'; import fs from 'node:fs';
 const [, , src, wav, out] = process.argv, dir = "tmp/short"; fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
 // [keyframe near, end], seconds in the long take: a second of the unravelling disc as a hook, then the story. From the hole to the new room nothing is cut
-const CUTS = [[18, 18.9], [0, 2.6], [7, 8.6], [13.2, 14.6], [16.6, 39.3]]; // encode the long take with KEYS=0,7,13.2,16.6,18
+const CUTS = [[18, 18.9], [0, 2.6], [7, 8.6], [13.2, 14.6], [16.6, 39.6]]; // encode the long take with KEYS=0,7,13.2,16.6,18
 const P = run('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'packet=pts_time,flags', '-of', 'csv=p=0', src]).toString().trim().split('\n').map(l => { const [t, f] = l.split(','); return { n: Math.round(t * 60), key: f[0] === 'K' }; });
 const list = [], af = []; let total = 0;
 CUTS.forEach(([a, b], i) => {

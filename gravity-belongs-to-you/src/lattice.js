@@ -11,7 +11,7 @@ float h1(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p
 float pos(float n,float g,float h){float k=floor(n*.5);return k*g+(n-2.*k>.5?h:-h);}
 vec4 info(vec3 id){ivec3 c=ivec3(id)+ivec3(8,8,14);if(any(lessThan(c,ivec3(0)))||any(greaterThan(c,ivec3(15,15,23))))return vec4(0);return texelFetch(uMap,ivec2(c.x,c.y+16*c.z),0);}
 // colour of a point of the room (relative to its middle), as the picture taken from the front shows it
-vec2 seen(vec3 p,float L){float d=max(.4,4.85-p.z);vec4 j=uProj[int(L)];return vec2(p.x,p.y+.18)/d/j.xy*.5+.5;}
+vec2 seen(vec3 p,float L){float d=max(.4,4.85-p.z);vec4 j=uProj[int(L)];return vec2(p.x*j.z,p.y+.18)/d/j.xy*.5+.5;}
 vec3 pic(vec2 u,float L,float lod){return textureLod(uPic,vec3(clamp(u,.004,.996),L),lod).rgb;}
 // one bundle on one face. across: q[ax], along: q[al] (0 = the crossing). B names the bundle
 vec3 tone(vec3 c){c=c*c*.8+c*.2;float g=dot(c,vec3(.3,.6,.1));c=mix(vec3(g),c,.92);return c/(.16+g*1.15)*.26;}
@@ -71,7 +71,7 @@ export class Lattice {
     this.fb = Array.from({ length: LAYERS }, (_, i) => { const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, this.pic.id, 0, i); return { f, w: PW, h: PH }; }); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.map = R.tex(MX, MY * MZ, gl.RGBA8, gl.NEAREST); this.cells = new Uint8Array(MX * MY * MZ * 4); this.proj = new Float32Array(LAYERS * 4).fill(1); }
   // keeps the picture that was just drawn. Layers 0 to 5: the six rooms. 6 to 11: moments of this visit
-  keep(layer, fov, mips = true) { const R = this.R, gl = R.gl; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(R.vaoEmpty); R.fs(this.fb[layer], 'keep', { uP: R.tM }); const t = Math.tan(fov / 2); this.proj.set([t * R.w / R.h, t, 0, 0], layer * 4); if (mips) this.mips(); }
+  keep(layer, fov, mirror, mips = true) { const R = this.R, gl = R.gl; gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(R.vaoEmpty); R.fs(this.fb[layer], 'keep', { uP: R.tM }); const t = Math.tan(fov / 2); this.proj.set([t * R.w / R.h, t, mirror ? -1 : 1, 0], layer * 4); if (mips) this.mips(); }
   mips() { const gl = this.R.gl; gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.pic.id); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
   // which crossing shows what. l: { home, rooms: the five others, lit: [5], past: layers of the moments }
   chart(l) { cells(this.cells, l); const gl = this.R.gl; gl.bindTexture(gl.TEXTURE_2D, this.map.id); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MX, MY * MZ, gl.RGBA, gl.UNSIGNED_BYTE, this.cells); }
@@ -82,4 +82,5 @@ export function cells(c, l) { let s = 99; const R = () => (s = (s * 1664525 + 10
   for (let z = -14; z < 10; z++) for (let y = -8; y < 8; y++) for (let x = -8; x < 8; x++) { const o = at(x, y, z), k = S.get([x, y, z].join()); let bits = 0, m = 0; for (const a of [0, 1, 2]) { const n = line(a, x, y, z); if (!has.has(n)) { const q = Math.abs(x) + Math.abs(y); has.set(n, R() < (z < -6 ? .13 : a === 2 ? (q > 1 ? .30 : 0) : .30) ? .5 : 0); } const v = has.get(n); if (v && !(a === 2 && x === 0 && y === 0 && z === -6) && !(a === 2 && z > -6 && Math.abs(x) === 1 && Math.abs(y) === 1)) { bits |= 1 << a; m = Math.max(m, v); } } c[o] = k ? 255 * k[1] : 0; c[o + 1] = k ? k[0] : z < -6 ? l.rooms[Math.floor(R() * 5)] : R() < .5 ? l.home : 6 + Math.min(MOMENTS - 1, Math.max(1, -z)); c[o + 2] = bits; c[o + 3] = 255 * (!k && !x && !y && z === -5 ? .25 : m); /* the way ends here and divides */ } return c; }
 
 // the description of a frame inside, for the renderer. p: place(), q: place() a frame earlier. axes: camera axes of the live picture, if it is still to be seen
-export function view(p, asp, look) { const z = look ? look.z : norm(p.tgt.map((v, i) => v - p.cam[i])), x0 = norm(cross(z, [0, 1, 0])), y0 = cross(x0, z), c = Math.cos(p.roll), s = Math.sin(p.roll), th = Math.tan(p.fov / 2), x = look ? look.x : x0.map((v, i) => v * c + y0[i] * s), y = look ? look.y : y0.map((v, i) => v * c - x0[i] * s); return { uCam: p.cam, uZ: z, uX: x.map(v => v * th * asp), uY: y.map(v => v * th), uHoleD: [0, 0, -1], uOpen: 9, uLen: 200, uRoom: 1, uLive: 0, uPull: 0, uBack: 1, uGlow: [0, 0, 1, 0, 0], uFind: 0, uAim: 0, uGain: 3.5, uIn: 1 }; }
+// mir: -1 in the mirrored room, whose finished picture is turned over at the very end
+export function view(p, asp, look, mir = 1) { const z = look ? look.z : norm(p.tgt.map((v, i) => v - p.cam[i])), x0 = norm(cross(z, [0, 1, 0])), y0 = cross(x0, z), c = Math.cos(p.roll), s = Math.sin(p.roll), th = Math.tan(p.fov / 2), x = look ? look.x : x0.map((v, i) => v * c + y0[i] * s), y = look ? look.y : y0.map((v, i) => v * c - x0[i] * s); return { uCam: p.cam, uZ: z, uX: x.map(v => v * th * asp * mir), uY: y.map(v => v * th), uHoleD: [0, 0, -1], uOpen: 9, uLen: 200, uRoom: 1, uLive: 0, uPull: 0, uBack: 1, uGlow: [0, 0, 1, 0, 0], uFind: 0, uAim: 0, uGain: 3.5, uIn: 1 }; }

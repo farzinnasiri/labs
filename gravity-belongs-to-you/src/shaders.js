@@ -19,6 +19,13 @@ float planetSh(vec3 p,vec3 w,vec3 S,float r){vec3 q=p-w;float t=dot(q,S);return 
 const HEAD = `#version 300 es
 precision highp float;precision highp int;precision highp sampler3D;precision highp sampler2DArray;precision highp sampler2DShadow;precision highp samplerCubeShadow;
 `;
+// a room in the making (settle.js): a line through the place of the thing shortens, slides home and widens. U runs from 0 to 1; above 1.5 everything has long been in its place
+const MAKE = `
+uniform sampler2D uMk;uniform float uMake,uMakeP,uPxM;uniform vec3 uEyeM;float mkS;
+vec3 made(vec3 P,vec3 c,int i,float U){mkS=0.;if(uMake>1.5)return P;ivec2 t=ivec2((i&127)*2,i>>7);vec4 A=texelFetch(uMk,t,0),B=texelFetch(uMk,t+ivec2(1,0),0);float u=clamp((U-A.w)/max(B.x,.01),0.,1.),k=1.-u,s=fract(float(i)*.61803);if(u>=1.)return P;if(u<=0.)return c;
+ vec3 q=P-c;float a=dot(q,A.xyz),L=mix(13.,24.,s)*k*k*k*k*1.15,D=B.z*k*k*k;vec3 x=q-A.xyz*a;float r=max(length(x),1e-4),ap=smoothstep(0.,.30,u),w=mix(.03+.07*s*s,1.,smoothstep(.60,.98,u))*ap,px=uPxM*distance(P,uEyeM);w=min(1.,max(w,px*.8*ap/max(r,.004)));mkS=1.-smoothstep(.60,1.,u);
+ vec3 n=abs(A.x)>.5?vec3(0,1,1):abs(A.y)>.5?vec3(1,0,1):vec3(1,1,0);return c+x*w+A.xyz*(a+step(0.,a)*L+D)+n*(fract(s*vec3(7.,13.,29.))-.5)*.05*k*k;}
+`;
 const XF = md => `#version 300 es
 ${md ? '#extension GL_ANGLE_multi_draw : require' : ''}
 precision highp float;precision highp int;precision highp sampler2D;
@@ -28,6 +35,9 @@ vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}
 vec3 warp(vec3 l,vec3 c){if(uCol<.01)return l;vec3 d=uWell-c;float r=length(d)+1e-4;d/=r;float st=uCol*3.4*pow(smoothstep(1.75,.35,r),1.4),a=dot(l,d);vec3 n=l-d*a;l=(n/(1.+.55*st)+d*a*(1.+st*(1.+.9*clamp(a*1.6,-.6,1.))))*mix(1.,smoothstep(.05,.9,r),uCol);return l;}
 uniform float uShrink;float big(float w,float g){return w>3.5?uShrink:g;}
 vec4 X(int k){int i=${md ? 'gl_DrawID+' : ''}uBase;return texelFetch(uXf,ivec2((i&127)*4+k,i>>7),0);}
+${MAKE}
+int ID(){return ${md ? 'gl_DrawID+' : ''}uBase;}
+vec3 mid(vec4 a,vec4 q){return uMake>1.5?a.xyz:a.xyz+rot(q,vec3(0,texelFetch(uMk,ivec2((ID()&127)*2+1,ID()>>7),0).y,0));}
 `;
 // Pieces of the shell: state textures written by simF. Cloth: control points in a texture, smoothed by a cubic B-spline.
 const RELEASE = `
@@ -41,10 +51,10 @@ const SHELL = `#version 300 es
 precision highp float;precision highp int;precision highp sampler2D;
 layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in float aL;layout(location=4) in float aI;
 uniform sampler2D uPA,uPB,uQA,uQB,uHT;uniform float uTime,uHideDay,uCol,uVoid,uRw;
-vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}${RELEASE}
+vec3 rot(vec4 q,vec3 v){return v+2.*cross(q.xyz,cross(q.xyz,v)+q.w*v);}${RELEASE}${MAKE}
 vec3 gP,gPrev,gN;float gFly,gGlow;
-bool place(){int i=int(aI+.5);gP=gPrev=aP;gN=aN;gFly=0.;gGlow=0.;if(i>65000)return !(i==65534&&uHideDay>.5)&&!(i==65535&&uVoid>.98);ivec2 t=ivec2(i&127,i>>7);vec4 A=texelFetch(uPA,t,0),h=texelFetch(uHT,t,0);float k=floor(h.w),s=fract(h.w)*1.0001;
- if(A.w<.5){if(k>4.5&&k<8.5)return false;if(uRw>=0.)gGlow=exp(-max(0.,uRw-landT(h.xyz,k,s))*30.)*step(.02,uRw);float st=smoothstep(4.4,0.,relT(h.xyz,k,s)-uE)*step(.1,uE);if(k<1.5&&h.y<.05&&abs(h.x)<2.15&&abs(h.z+.62)<1.55)st*=smoothstep(5.75,6.3,uE);gGlow-=st*st*(k<1.5?1.:k>8.5&&k<9.5?.16:0.);vec3 dir=normalize(uWell-h.xyz);gP=aP+dir*st*st*(.006+.05*s)+vec3(sin(uTime*61.+s*90.),sin(uTime*73.+s*40.),sin(uTime*67.+s*70.))*.0022*st;gPrev=gP;return true;}
+bool place(){int i=int(aI+.5);gP=gPrev=aP;gN=aN;gFly=0.;gGlow=0.;if(i>65000)return !(i==65534&&uHideDay>.5)&&!(i==65535&&(uVoid>.98||uMake<.40));ivec2 t=ivec2(i&127,i>>7);vec4 A=texelFetch(uPA,t,0),h=texelFetch(uHT,t,0);float k=floor(h.w),s=fract(h.w)*1.0001;
+ if(A.w<.5){if(k>4.5&&k<8.5)return false;if(uRw>=0.)gGlow=exp(-max(0.,uRw-landT(h.xyz,k,s))*30.)*step(.02,uRw);float st=smoothstep(4.4,0.,relT(h.xyz,k,s)-uE)*step(.1,uE);if(k<1.5&&h.y<.05&&abs(h.x)<2.15&&abs(h.z+.62)<1.55)st*=smoothstep(5.75,6.3,uE);gGlow-=st*st*(k<1.5?1.:k>8.5&&k<9.5?.16:0.);vec3 dir=normalize(uWell-h.xyz);gP=aP+dir*st*st*(.006+.05*s)+vec3(sin(uTime*61.+s*90.),sin(uTime*73.+s*40.),sin(uTime*67.+s*70.))*.0022*st;gPrev=gP;if(uMake<1.5&&k>.5){gPrev=made(aP,h.xyz,i,uMakeP);gP=made(aP,h.xyz,i,uMake);}return true;}
  if(A.w>2.5)return false;gFly=1.;if(uRw>=0.)gGlow=smoothstep(.09,.0,landT(h.xyz,k,s)-uRw);vec4 B=texelFetch(uPB,t,0),C=texelFetch(uQA,t,0),D=texelFetch(uQB,t,0);float gr=mix(1.,k>8.5?.24:k>7.5?.7:k>4.5?.6:k>2.5?.42:k>1.5?.12:k<.5?.30:.40,(uRw>=0.?smoothstep(.0,.10,landT(h.xyz,k,s)-uRw):smoothstep(.1,2.3,uE-relT(h.xyz,k,s))));vec3 lp=rot(B,aP-h.xyz)*gr;vec3 vd=A.xyz-C.xyz;if(C.w>.5&&C.w<2.5&&uCol>.01&&dot(vd,vd)>1e-9){vd=normalize(vd);lp+=vd*dot(lp,vd)*min(7.,uCol*5.*smoothstep(2.,.35,length(A.xyz-uWell)));}gP=lp+A.xyz;gN=rot(B,aN);gPrev=C.w<.5||C.w>2.5?gP:(uCol>.01?lp:rot(D,aP-h.xyz)*gr)+C.xyz;return true;}
 `;
 const CLOTH = `#version 300 es
@@ -53,29 +63,29 @@ layout(location=0) in vec3 aP;uniform sampler2D uCA,uCB;uniform ivec4 uCl;unifor
 void bs(float t,out vec4 w,out vec4 d){float t2=t*t,t3=t2*t;w=vec4(1.-3.*t+3.*t2-t3,4.-6.*t2+3.*t3,1.+3.*t+3.*t2-3.*t3,t3)/6.;d=vec4(-(1.-t)*(1.-t),3.*t2-4.*t,-3.*t2+2.*t+1.,t2)*.5;}
 void ev(sampler2D T,vec2 p,out vec3 P,out vec3 U,out vec3 V){vec2 q=p*vec2(uCl.yz-1),b=min(floor(q),vec2(uCl.yz-2));vec2 f=q-b;vec4 wx,dx,wy,dy;bs(f.x,wx,dx);bs(f.y,wy,dy);P=U=V=vec3(0);for(int j=0;j<4;j++){vec3 r=vec3(0),s=vec3(0);for(int i=0;i<4;i++){ivec2 c=clamp(ivec2(b)+ivec2(i-1,j-1),ivec2(0),uCl.yz-1);vec3 v=texelFetch(T,c+ivec2(0,uCl.x),0).xyz;r+=v*wx[i];s+=v*dx[i];}P+=r*wy[j];U+=s*wy[j];V+=r*dy[j];}}
 `;
-const GOUT = `uniform mat4 uVP,uVP0,uPV0;out vec3 vP,vN;out vec2 vT;flat out float vL;out vec4 vC,vQ;flat out float vF,vG;out float vB;out vec3 vO,vH,vM;`;
+const GOUT = `uniform mat4 uVP,uVP0,uPV0;out vec3 vP,vN;out vec2 vT;flat out float vL;out vec4 vC,vQ;flat out float vF,vG,vS;out float vB;out vec3 vO,vH,vM;`;
 export const gbufV = md => XF(md) + GOUT + `
-void main(){vO=aP;vB=step(aN.z,-.5);vec4 a=X(0),q=X(1),b=X(2),r=X(3);float bg=big(a.w,b.w);vP=warp(rot(q,aP)*bg,a.xyz)+a.xyz;vM=vN=rot(q,aN);vH=vP;vT=aT;vL=aL;vF=a.w;vG=b.w;gl_Position=uVP*vec4(vP,1);vC=uVP0*vec4(vP,1);vQ=uPV0*vec4((warp(rot(r,aP)*bg,b.xyz)+b.xyz),1);}`;
+void main(){vO=aP;vB=step(aN.z,-.5);vec4 a=X(0),q=X(1),b=X(2),r=X(3);float bg=big(a.w,b.w);vP=warp(rot(q,aP)*bg,a.xyz)+a.xyz;vM=vN=rot(q,aN);vH=vP;vec3 pP=warp(rot(r,aP)*bg,b.xyz)+b.xyz;if(uMake<1.5){vec3 c=mid(a,q);pP=made(vP,c,ID(),uMakeP);vP=made(vP,c,ID(),uMake);}vS=mkS;vT=aT;vL=aL;vF=a.w;vG=b.w;gl_Position=uVP*vec4(vP,1);vC=uVP0*vec4(vP,1);vQ=uPV0*vec4(pP,1);}`;
 export const gbufSV = SHELL + GOUT + `
-void main(){vO=vH=aP;vM=aN;vT=vec2(0);vL=aL;vG=aI;if(!place()){gl_Position=vec4(2,2,2,1);return;}vF=gFly;vB=gGlow;vP=(gP);vN=(gN);gl_Position=uVP*vec4(vP,1);vC=uVP0*vec4(vP,1);vQ=uPV0*vec4((gPrev),1);}`;
+void main(){vO=vH=aP;vM=aN;vT=vec2(0);vL=aL;vG=aI;if(!place()){gl_Position=vec4(2,2,2,1);return;}vF=gFly;vB=gGlow;vS=mkS;vP=(gP);vN=(gN);gl_Position=uVP*vec4(vP,1);vC=uVP0*vec4(vP,1);vQ=uPV0*vec4((gPrev),1);}`;
 // ground-down room: stateless grains on circular orbits
 export const gbufGV = `#version 300 es
 precision highp float;layout(location=0) in vec4 aG;layout(location=1) in vec2 aH;uniform vec3 uWell,uAxis,uWellP;uniform float uSpin,uSpinP,uGrain,uCol,uHole,uRing;` + GOUT + `
 vec3 at(vec3 w,float T,out vec3 er){float R=aG.x,th=aG.y*6.2831853+T*1.55/pow(R,1.5);vec3 e1=normalize(cross(uAxis,vec3(.31,.2,.93))),e2=cross(uAxis,e1);float RC=mix(R*uRing,uHole*2.4+(R-1.5)*1.32,uCol);er=e1*cos(th)+e2*sin(th);return w+er*RC+uAxis*aG.z;}
-void main(){vec3 T=vec3[4](vec3(1,1,1),vec3(-1,-1,1),vec3(-1,1,-1),vec3(1,-1,-1))[gl_VertexID];vec3 er,e0;vec3 c=at(uWell,uSpin,er),p0=at(uWellP,uSpinP,e0);float sc=aG.w*smoothstep(aH.y,min(1.,aH.y+.25),uGrain);if(sc<.0002){gl_Position=vec4(2,2,2,1);return;}float a=aH.y*31.+uSpin*(1.+3.*aH.y);vec3 k=normalize(vec3(sin(aH.y*91.),cos(aH.y*57.),sin(aH.y*23.)));vec3 l=T*vec3(1.,.55,.8);l=l*cos(a)+cross(k,l)*sin(a)+k*dot(k,l)*(1.-cos(a));l*=sc;vO=vec3(0);vH=T*.05+aH.y*9.;vM=T;vB=0.;vT=vec2(0);vL=100.+aH.x;vF=1.;vG=aH.y*997.;vP=(c+l);p0=(p0+l)-l;vN=(normalize(l));gl_Position=uVP*vec4(vP,1);vC=uVP0*vec4(vP,1);vQ=uPV0*vec4(p0+l,1);}`;
+void main(){vec3 T=vec3[4](vec3(1,1,1),vec3(-1,-1,1),vec3(-1,1,-1),vec3(1,-1,-1))[gl_VertexID];vec3 er,e0;vec3 c=at(uWell,uSpin,er),p0=at(uWellP,uSpinP,e0);float sc=aG.w*smoothstep(aH.y,min(1.,aH.y+.25),uGrain);if(sc<.0002){gl_Position=vec4(2,2,2,1);return;}float a=aH.y*31.+uSpin*(1.+3.*aH.y);vec3 k=normalize(vec3(sin(aH.y*91.),cos(aH.y*57.),sin(aH.y*23.)));vec3 l=T*vec3(1.,.55,.8);l=l*cos(a)+cross(k,l)*sin(a)+k*dot(k,l)*(1.-cos(a));l*=sc;vS=0.;vO=vec3(0);vH=T*.05+aH.y*9.;vM=T;vB=0.;vT=vec2(0);vL=100.+aH.x;vF=1.;vG=aH.y*997.;vP=(c+l);p0=(p0+l)-l;vN=(normalize(l));gl_Position=uVP*vec4(vP,1);vC=uVP0*vec4(vP,1);vQ=uPV0*vec4(p0+l,1);}`;
 export const gbufCV = CLOTH + GOUT + `
-void main(){vec3 P,U,V,P1,U1,V1;ev(uCA,aP.xy,P,U,V);ev(uCB,aP.xy,P1,U1,V1);vO=vH=uClM<9.?vec3(-1.95+3.9*aP.x,0.,-1.94+2.64*aP.y):vec3(0.,-aP.y*3.,aP.x*.9);vM=uClM<9.?vec3(0,1,0):vec3(1,0,0);vB=vG=vF=0.;vT=aP.xy;vL=100.+uClM;P=(P);P1=(P1);vP=P;vN=(normalize(cross(V,U)+1e-9));gl_Position=uVP*vec4(P,1);vC=uVP0*vec4(P,1);vQ=uPV0*vec4(P1,1);}`;
+void main(){vec3 P,U,V,P1,U1,V1;ev(uCA,aP.xy,P,U,V);ev(uCB,aP.xy,P1,U1,V1);vO=vH=uClM<9.?vec3(-1.95+3.9*aP.x,0.,-1.94+2.64*aP.y):vec3(0.,-aP.y*3.,aP.x*.9);vM=uClM<9.?vec3(0,1,0):vec3(1,0,0);vB=vG=vF=vS=0.;vT=aP.xy;vL=100.+uClM;P=(P);P1=(P1);vP=P;vN=(normalize(cross(V,U)+1e-9));gl_Position=uVP*vec4(P,1);vC=uVP0*vec4(P,1);vQ=uPV0*vec4(P1,1);}`;
 export const gbufF = m => HEAD + (m ? '#define MASK\n' : '') + NOISE + `
-in vec3 vP,vN;in vec2 vT;flat in float vL;in vec4 vC,vQ;flat in float vF,vG;in float vB;in vec3 vO,vH,vM;
+in vec3 vP,vN;in vec2 vT;flat in float vL;in vec4 vC,vQ;flat in float vF,vG,vS;in float vB;in vec3 vO,vH,vM;
 layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec2 o2;
-uniform sampler2DArray uA,uN,uS,uSN;uniform float uTime,uLamp,uChaos,uVoid,uAge,uSnow;uniform vec3 uWallC,uJoinC,uCurtC,uRugT,uSkyC;uniform vec3 uCam;
+uniform sampler2DArray uA,uN,uS,uSN;uniform float uTime,uLamp,uChaos,uVoid,uAge,uSnow,uMake;uniform vec3 uWallC,uJoinC,uCurtC,uRugT,uSkyC;uniform vec3 uCam;
 vec2 oct(vec3 n){n/=abs(n.x)+abs(n.y)+abs(n.z);return n.z>=0.?n.xy:(1.-abs(n.yx))*vec2(n.x>=0.?1.:-1.,n.y>=0.?1.:-1.);}
 vec3 bump(vec3 n,vec3 p,vec2 uv,vec2 m){vec3 a=dFdx(p),b=dFdy(p);vec2 c=dFdx(uv),d=dFdy(uv);vec3 e=cross(b,n),f=cross(n,a);vec3 T=e*c.x+f*d.x,B=e*c.y+f*d.y;float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-20));return normalize(n*sqrt(max(.05,1.-dot(m,m)))+T*k*m.x+B*k*m.y);}
 vec3 sq(vec3 c){return c*c*(c*.305+.682)+c*.0125;}
 // real herringbone: the same rule that cuts the blocks in room.js. Returns along, across, id, distance to the joint
 vec4 herring(vec2 p){p=vec2(p.x+p.y,p.y-p.x)*.70710678/.07;vec2 g=floor(p);float d=mod(g.x-g.y,12.);vec2 o;bool hz=d<5.5;o=hz?vec2(g.x-d,g.y):vec2(g.x,g.y-(11.-d));vec2 f=p-o;vec2 q=hz?f:f.yx;vec2 e=min(q,vec2(6,1)-q)*.07;return vec4(q*.07,fract(sin(dot(o,vec2(12.9898,78.233)))*43.7585),min(e.x,e.y));}
 void main(){
-  vec3 n=normalize(vN);if(vL<99.?!gl_FrontFacing:dot(n,vP-uCam)>0.)n=-n;vec3 g=n,gN=n;vec3 al;float ro,me=0.,em=0.;
+  vec3 n=normalize(vN);if(vL<99.?!gl_FrontFacing:dot(n,vP-uCam)>0.)n=-n;vec3 g=n,gN=n;vec3 al;float ro,me=0.,em=0.;int m_=-1;vec3 H=vH;
   if(vL<63.||vL<99.){
     float l=vL>=64.?vL-64.:vL;l=floor(l+.5);vec3 nm=texture(uN,vec3(vT,l)).xyz;
 #ifdef MASK
@@ -94,7 +104,7 @@ void main(){
       al=mix(al,clamp(wd,.004,.8),k);ro=mix(ro,.62-.12*gn.z,k);n=normalize(mix(n,bump(gN,vP,s,(gn.xy*2.-1.)*.8),k));}}if(vL>=64.){em=uLamp*vF;al=vec3(.8,.68,.5);}
     if(abs(vF-2.)<.1)em=-1.; if(me>.5)al=max(al,vec3(.02));
   }else{
-    int m=int(vL-99.5);vec3 a=abs(vM);vec3 H=vH;vec2 uv=a.y>.6?H.xz:a.x>a.z?H.zy:H.xy;vec2 s=uv;float k=1.;int L=3;vec3 tint=vec3(1);float mix_=1.;ro=.6;
+    int m=int(vL-99.5);m_=m;vec3 a=abs(vM);vec2 uv=a.y>.6?H.xz:a.x>a.z?H.zy:H.xy;vec2 s=uv;float k=1.;int L=3;vec3 tint=vec3(1);float mix_=1.;ro=.6;
     vec4 blk=vec4(0);if(m==0){L=1;blk=herring(H.xz);s=blk.xy*vec2(1.25,2.1)+blk.z*17.;}
     else if(m==17||m==12){L=1;s=uv*1.3+fract(vG*.137)*7.;}
     else if(m==6){L=4;s=(H.xz-vec2(0,-.62))/vec2(3.9,2.64)+.5;}
@@ -123,12 +133,19 @@ void main(){
     n=bump(n,vP,s,(nn.xy*2.-1.)*bs*2.);
     if(m==10)al*=mix(1.,.5,uVoid);if(em>-.5&&m!=9&&m!=12){if(vB>.02){float q=vB*vB;float wd=m==3||m==1||m==2?.45:1.;al=mix(al,vec3(1.,.50,.15),q*.40*wd);em=min(1.2,q*1.2*wd);}else if(vB<-.01&&(m==15||m==17)&&vF<.5){al=mix(al,vec3(.55,.76,1.),.8);em=min(2.6,-vB*4.);}}
   }
-  if(uAge>.01&&em>-1.9){ // a hundred years: dust on everything that faces up, moss where the light falls
+  bool rug=em<-1.9;
+  if(uMake<1.5){float ms=vS;if(vF>3.5){float hh=max(.05,fract(vG)*10.),r=.5*h12(vec2(floor(vO.x*14.),3.))+.5*h12(vec2(floor(vO.x*190.),7.)),f=smoothstep(.44,.74,uMake)*1.65-.6*r,a=1.-vO.y/hh;if(a>f)discard;ms=.55*smoothstep(.22,0.,f-a)*(1.-smoothstep(.66,.78,uMake));} // cloth, walls and ceiling are not moved but woven, thread by thread, with a bright head on every thread
+   if(m_==9&&vG>65000.){float q=(-3.4-uCam.x)/min(vP.x-uCam.x,-1e-3);vec3 w=mix(uCam,vP,q);if(w.y<.5||w.y>2.86||!(w.z>-2.62&&w.z<-1.42||w.z>-.72&&w.z<.48))discard;} // the sky is only behind the windows
+   if(m_==15&&uMake<.72)discard; // cut edges of the plaster, never seen in a finished room
+   if(m_==6||m_==10||(m_==1||m_==2)&&vG<64999.){vec3 a=abs(vM);bool cu=m_==10,pl=m_<3,bk=pl&&a.z>.6;float ac=cu?H.z*1.3:m_==6?H.z:bk?H.x:a.y>.6?H.x:H.y,al_=cu?-H.y/3.:m_==6?H.x/3.9+.5:bk?H.y/3.4:(H.z+3.2)/8.8;
+    float r=.62*h12(vec2(floor(ac*11.),3.+a.y))+.38*h12(vec2(floor(ac*83.),7.+a.x));if(r<.5&&!cu&&!pl)al_=1.-al_;float f=smoothstep(cu?.30:pl?.03:.24,cu?.76:pl?(bk?.42:.56):.62,uMake)*1.62-.60*r;if(al_>f)discard;ms=smoothstep(pl?.30:.45,0.,f-al_)*smoothstep(1.45,.8,f)*(1.-smoothstep(.62,.80,uMake));}
+   if(vP.z<-2.7&&abs(vP.x)<.62&&vP.y<.62)ms=0.;if(m_==9)al*=smoothstep(.30,.72,uMake);if(m_==12)em*=smoothstep(.80,.97,uMake);if(ms>.003&&m_!=9){float g=dot(al,vec3(.3,.6,.1)),v=h12(vec2(floor(vG*13.7)+(m_==1||m_==2?floor((abs(vM.x)>.6?H.y:H.x)*83.):0.),7.)),e=ms*(.16+.46*v+3.6*pow(v,8.))*.30/(.10+g*1.1);al*=mix(1.,.55,ms);em=min(2.8,max(em,0.)+e);}}
+  if(uAge>.01&&!rug){ // a hundred years: dust on everything that faces up, moss where the light falls
     vec3 q=vL<99.?vO*1.0:vH;float up=smoothstep(.15,.85,gN.y),f=fbm(q*4.1+2.),h=fbm(q*17.);float mo=smoothstep(.53,.62,f*.74+h*.28+up*.13-.12*step(vL,98.))*uAge;al=mix(al,mix(dot(al,vec3(.34))*vec3(1.05,1.,.86),al,.45)*.9+vec3(.035,.032,.025),uAge*.8);al=mix(al,vec3(.30,.28,.22),up*.30*uAge*h*1.6);al=mix(al,mix(vec3(.030,.075,.012),vec3(.15,.23,.035),h*h*1.9),mo);ro=mix(ro,.95,max(mo,.55*uAge));me*=1.-mo;n=normalize(mix(n,normalize(gN+(vec3(vn(q*60.),vn(q*60.+7.),vn(q*60.+13.))-.5)*1.1),mo));}
   vec3 dx=dFdx(n),dy=dFdy(n);ro=sqrt(sqrt(clamp(ro*ro*ro*ro+min(.18,(dot(dx,dx)+dot(dy,dy))*.35),0.,1.)));
   o0=vec4(sqrt(clamp(al,0.,1.)),me);o1=vec4(oct(n),ro,em);o2=(vC.xy/vC.w-vQ.xy/vQ.w)*.5;
 }`;
-export const shadV = md => XF(md) + `uniform mat4 uVP;out vec3 vT;void main(){vec4 a=X(0),q=X(1);vT=vec3(aT,aL);gl_Position=uVP*vec4(warp(rot(q,aP)*big(a.w,X(2).w),a.xyz)+a.xyz,1);}`;
+export const shadV = md => XF(md) + `uniform mat4 uVP;out vec3 vT;void main(){vec4 a=X(0),q=X(1);vT=vec3(aT,aL);vec3 P=warp(rot(q,aP)*big(a.w,X(2).w),a.xyz)+a.xyz;if(uMake<1.5)P=made(P,mid(a,q),ID(),uMake);gl_Position=uVP*vec4(P,1);}`;
 export const shadSV = SHELL + `uniform mat4 uVP;uniform float uOnlyFly;out vec3 vT;void main(){vT=vec3(0,0,aL);if((aL>108.5&&aL<109.5)||(aL>117.5&&aL<118.5)||!place()||(uOnlyFly>.5&&gFly<.5)){gl_Position=vec4(2,2,2,1);return;}gl_Position=uVP*vec4(gP,1);}`;
 export const shadCV = CLOTH + `uniform mat4 uVP;out vec3 vT;void main(){vec3 P,U,V;ev(uCA,aP.xy,P,U,V);vT=vec3(aP.xy,100);gl_Position=uVP*vec4(P,1);}`;
 export const shadF = m => HEAD + (m ? `in vec3 vT;uniform sampler2DArray uN;void main(){if(vT.z<63.&&textureLod(uN,vec3(vT.xy,floor(vT.z+.5)),1.).x<.075)discard;}` : 'void main(){}');
