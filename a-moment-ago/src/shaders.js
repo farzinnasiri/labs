@@ -22,19 +22,28 @@ export const DOWN = `in vec2 u;out vec4 o;uniform sampler2D t;uniform vec2 px;vo
 export const UP = `in vec2 u;out vec4 o;uniform sampler2D t,t2;uniform vec2 px;uniform float k;void main(){vec3 c=vec3(0.);for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)c+=texture(t2,u+vec2(i,j)*px).rgb*(i==0?2.:1.)*(j==0?2.:1.)/16.;o=vec4(mix(texture(t,u).rgb,c,k),1.);}`;
 // The state of the glass. r: how much steam has settled, g: the film a hand leaves, b: how recently it was wiped.
 export const GLASS = `${NOISE}
-in vec2 u;out vec4 o;uniform sampler2D t;uniform vec2 uMM;uniform float dt,uSteam,uDry,uTime,uReset;uniform vec4 uSeg[8];uniform vec4 uSeg2[8];uniform int uN;uniform vec4 uWarm;
+in vec2 u;out vec4 o;uniform sampler2D t;uniform vec2 uMM;uniform float dt,uSteam,uDry,uTime,uReset;uniform sampler2D tTouch;uniform vec4 uH[2],uH2[2];uniform vec4 uWarm;uniform float uCreep;
 void main(){vec4 s=texture(t,u);vec2 p=u*uMM;float n=fb(p*.021+vec2(0.,-uTime*.03)),n2=fb(p*.11);
  // warm air rises: the top closes first, and cold patches of glass before warm ones
- float place=.35+1.3*smoothstep(.25,.75,n)+.5*(u.y-.5)+.35*(n2-.5);s.r+=uSteam*dt*max(place,.1)*(1.04-s.r)*(1.-.5*s.b);{vec2 e=vec2(2.6)/uMM;float nb=.25*(texture(t,u+vec2(e.x,0.)).r+texture(t,u-vec2(e.x,0.)).r+texture(t,u+vec2(0.,e.y)).r+texture(t,u-vec2(0.,e.y)).r);s.r+=max(nb-s.r,0.)*dt*(.030+uSteam*2.2)*(1.-uDry*4.)*step(uDry,.02);}s.r-=uDry*dt*(.25+1.5*smoothstep(.75,.2,n))*(.35+.65*s.r+.2);s.r=clamp(s.r,0.,1.);
- if(uWarm.w>0.){float k=smoothstep(1.,.45,length((p-uWarm.xy)/vec2(uWarm.z,uWarm.z*1.12))+(n-.5)*.7+(n2-.5)*.25);s.r-=uWarm.w*dt*k*(.4+s.r);s.r=max(s.r,0.);}s.g*=exp(-dt*(.05+.25*uDry));s.b*=exp(-dt*.22);
- for(int i=0;i<uN;i++){vec4 g=uSeg[i],e=uSeg2[i];vec2 a=g.xy,d=g.zw-a;float L=length(d),r=e.x;vec2 q=p-a;{vec2 nd=q-d*clamp(dot(q,d)/max(L*L,1e-6),0.,1.);if(dot(nd,nd)>r*r*2.)continue;}
-  vec2 nr=e.zw,fw=vec2(nr.y,-nr.x);vec2 dir=L>1e-3?d/L:fw;float rag=(fb(p*.24)-.5)*2.6+(fb(p*.07+11.)-.5)*3.4;float brush=mix(.8,4.6,smoothstep(.35,.72,fb(p*.055+31.)));
-  float inside=-9.,x=0.,way=0.,pr=0.;for(int f=0;f<4;f++){float ff=float(f);float ox=(ff-1.5)*.50*r,oy=(f==0?-.10:f==1?.16:f==2?.12:-.22)*r;vec2 c=a+nr*ox+fw*oy;vec2 k=p-c;float l=clamp(dot(k,dir),0.,L);float R=r*(f==0?.285:f==3?.262:.300)*(.93+.14*ns(vec2((e.y+l)*.045,ff*7.)));float z=R-length(k-dir*l);if(z>inside){inside=z;x=dot(q,nr)/r;way=e.y+l;pr=ns(vec2(way*.017,ff*5.+3.));}}
-  float palm=.80*r-length(q-dir*clamp(dot(q,dir),0.,L));float z=max(inside,palm)+.20*r*exp(-abs(inside-palm)/(.16*r))+rag;float in_=smoothstep(-1.5*brush,1.1*brush,z);if(in_<=0.)continue;
-  // skin is not a squeegee: it leaves fine lines of water that run with the stroke and break up
-  float ln=pow(ns(vec2(x*7.+3.,way*.010)),2.5)*.40+pow(ns(vec2(x*24.,way*.022)),4.)*.80+pow(ns(vec2(x*61.,way*.040)),4.)*.75+pow(ns(vec2(x*140.,way*.07)),4.)*.45;float again=.45+.55*smoothstep(.15,.8,s.r);float left=clamp(ln*(.80-pr*.70)*again-.035,0.,.42);
-  s.r=mix(s.r,min(s.r,left*.80),in_);s.g=mix(s.g,clamp(.10+.95*ln*again,0.,1.),in_);s.b=max(s.b,in_);}
+ float place=.35+1.3*smoothstep(.25,.75,n)+.5*(u.y-.5)+.35*(n2-.5);s.r+=uSteam*dt*max(place,.1)*(1.04-s.r)*(1.-.5*s.b);{vec2 e=vec2(2.6)/uMM;float nb=.25*(texture(t,u+vec2(e.x,0.)).r+texture(t,u-vec2(e.x,0.)).r+texture(t,u+vec2(0.,e.y)).r+texture(t,u-vec2(0.,e.y)).r);s.r+=max(nb-s.r,0.)*dt*(.030*uCreep+uSteam*2.2)*(1.-uDry*4.)*step(uDry,.02);}s.r-=uDry*dt*(.25+1.5*smoothstep(.75,.2,n))*(.35+.65*s.r+.2);s.r=clamp(s.r,0.,1.);
+ if(uWarm.w>0.){float k=smoothstep(1.,.45,length((p-uWarm.xy)/vec2(uWarm.z,uWarm.z*1.12))+(n-.5)*.7+(n2-.5)*.25);s.r-=uWarm.w*dt*k*(.4+s.r);s.r=max(s.r,0.);}s.g*=exp(-dt*(.05+.25*uDry+.9*s.b*(1.-smoothstep(.2,.5,s.r))));s.r*=exp(-dt*1.3*s.b*(1.-smoothstep(.12,.32,s.r)));s.b*=exp(-dt*.22);
+ // hands. The touch map says how far inside the outline of each hand, on its way since the last picture, this point lies (mm)
+ {vec4 tc=texture(tTouch,u);for(int i=0;i<2;i++){float inside=i==0?tc.r:tc.g;if(uH2[i].z<.5||inside<-3.)continue;vec2 nr=uH[i].zw,fw=vec2(nr.y,-nr.x),q=p-uH[i].xy;float r=uH2[i].x,x=dot(q,nr)/r,way=uH2[i].y+dot(q,fw);
+  float rag=(fb(p*.55)-.5)*1.1+(fb(p*.16+11.)-.5)*1.3;float brush=mix(.35,1.5,smoothstep(.35,.72,fb(p*.075+31.)));float in_=smoothstep(-1.1*brush,.8*brush,inside+rag);if(in_<=0.)continue;float pr=ns(vec2(way*.017,x*2.3+3.));
+  // skin is not a squeegee: it leaves a thin uneven film that runs with the stroke, and closes within a second or two
+  float ln=pow(ns(vec2(x*4.+3.,way*.012)),2.2)*.34+pow(ns(vec2(x*13.,way*.026)),3.)*.36+pow(ns(vec2(x*34.,way*.05)),4.)*.22;float again=.45+.55*smoothstep(.15,.8,s.r);float left=clamp(ln*(.72-pr*.66)*again-.04,0.,.36);
+  s.r=mix(s.r,min(s.r,left*.80),in_);s.g=mix(s.g,clamp(.10+.85*ln*again,0.,1.),in_);s.b=max(s.b,in_);}}
  if(uReset>=0.)s=vec4(uReset,0.,0.,0.);o=s;}`;
+// One part of a hand (a stretch of finger, a spoke of the palm), swept from where it was to where it is.
+export const TOUCH_V = `#version 300 es
+layout(location=0) in vec4 a;layout(location=1) in vec4 b;layout(location=2) in vec4 c;uniform vec2 uMM;out vec2 p;flat out vec4 A;flat out vec4 B;flat out vec4 C;void main(){vec2 k=vec2(gl_VertexID&1,gl_VertexID>>1);float r=max(c.x,c.y)+5.;vec2 lo=min(min(a.xy,a.zw),min(b.xy,b.zw))-r,hi=max(max(a.xy,a.zw),max(b.xy,b.zw))+r;p=mix(lo,hi,k);A=a;B=b;C=c;gl_Position=vec4(p/uMM*2.-1.,0.,1.);}`;
+export const TOUCH_F = `in vec2 p;flat in vec4 A;flat in vec4 B;flat in vec4 C;out vec4 o;
+// distance to a stretch whose width changes from one end to the other
+float cone(vec2 a,vec2 b){vec2 d=b-a,q=p-a;float l=clamp(dot(q,d)/max(dot(d,d),1e-5),0.,1.);return mix(C.x,C.y,l)-length(q-d*l);}
+float side(vec2 a,vec2 b){return (b.x-a.x)*(p.y-a.y)-(b.y-a.y)*(p.x-a.x);}
+float edge(vec2 a,vec2 b,float r){vec2 d=b-a,q=p-a;return r-length(q-d*clamp(dot(q,d)/max(dot(d,d),1e-5),0.,1.));}
+bool in3(vec2 a,vec2 b,vec2 c){float x=side(a,b),y=side(b,c),z=side(c,a);return(x>0.&&y>0.&&z>0.)||(x<0.&&y<0.&&z<0.);}
+void main(){float v=max(max(cone(A.xy,A.zw),cone(B.zw,B.xy)),max(edge(A.xy,B.zw,C.x),edge(A.zw,B.xy,C.y)));if(in3(A.xy,A.zw,B.xy)||in3(A.xy,B.xy,B.zw)||in3(A.xy,A.zw,B.zw)||in3(A.zw,B.xy,B.zw))v=max(v,min(C.x,C.y));o=C.z<.5?vec4(v,-60.,0.,0.):vec4(-60.,v,0.,0.);}`;
 // Water that runs clears a path through the steam.
 export const TRACK_V = `#version 300 es
 layout(location=0) in vec4 a;layout(location=1) in vec4 b;uniform vec2 uMM;out vec2 p;flat out vec4 s;flat out float r;void main(){vec2 c=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;vec2 d=a.zw-a.xy;float L=length(d);vec2 t=L>1e-4?d/L:vec2(0.,-1.),n=vec2(-t.y,t.x);r=b.x;float w=r*1.5+.6;p=mix(a.xy,a.zw,c.y*.5+.5)+n*c.x*w+t*c.y*w;s=a;gl_Position=vec4(p/uMM*2.-1.,0.,1.);}`;

@@ -8,7 +8,7 @@ A tidy drawing room. Hold the mouse button and gravity moves to your cursor: boo
 
 ![A rubber duck and a black hole](screenshots/duck.jpg)
 
-![A lake, and other versions of the room](screenshots/lake.jpg)
+![Other versions of the room, further along in time](screenshots/rooms.jpg)
 
 The books, crockery and cloth are simulated. The planet, its rings and the journey are choreographed. There are bright flashes, and a calmer version for people who prefer reduced motion. The furniture is credited in [CREDITS.md](CREDITS.md).
 

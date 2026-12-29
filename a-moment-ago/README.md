@@ -1,18 +1,18 @@
 # A Moment Ago
 
-A bathroom mirror, white with steam. Wipe it and look. Then wait a little.
+A bathroom mirror, white with steam. Turn on your camera, raise your hand and wipe the glass. Then wait a little.
 
-**[Try it](https://labs.farzin.space/a-moment-ago/)** or [watch the video](screenshots/a-moment-ago.mp4)
+**[Try it](https://labs.farzin.space/a-moment-ago/)** or [watch the video](screenshots/a-moment-ago.mp4), which gives the ending away.
 
-![A mirror, white with steam](screenshots/steam.jpg)
+![Somebody behind the steam](screenshots/steam.jpg)
 
-![Afternoon, seen from the evening](screenshots/afternoon.jpg)
+![The start](screenshots/start.jpg)
 
-With your camera it is your own mirror, and your hand in the air is enough to wipe it. The camera is optional. What it sees stays on your device, and nothing is saved. Without it, the mirror shows an empty room.
+It needs a camera. What it sees stays on your device, nothing is saved, and the camera turns itself off before the end. The person in the pictures and the video is computer-made.
 
-Everything you see and hear is made by the code. There are no photos, 3D models or recordings. The room was rendered beforehand by a small C++ program.
+The steam, the water, the light and the sound are made by the code. Your hand is found by Google's MediaPipe, which is served from the same site. See [CREDITS.md](CREDITS.md).
 
-**Stack:** WebGL 2, GLSL, Web Audio, JavaScript, Vite. No libraries.
+**Stack:** WebGL 2, GLSL, Web Audio, MediaPipe, JavaScript, Vite.
 
 **Made by** Opus 5.6 on high reasoning.
 
