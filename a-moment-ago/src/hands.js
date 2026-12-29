@@ -18,6 +18,8 @@ export class Finder {
       if (this.w) this.next = [w, kind]; else { this.w = w; this.kind = kind; this.ready = true; }
     };
   }
+  // it has stopped answering: let go of it and take the other one
+  revive() { const k = this.kind; if (!this.w) return; this.w.terminate(); this.up[k] = 'bad'; this.w = null; this.ready = false; this.wait = null; if (this.next) { [this.w, this.kind] = this.next; this.next = null; this.ready = true; } else { const o = k === 'gpu' ? 'cpu' : 'gpu'; if (this.up[o] === 'bad') this.failed = 'silent'; else this.start(o); } }
   look(img, t) { if (this.next) { this.w.terminate(); this.up[this.kind] = null; [this.w, this.kind] = this.next; this.next = null; } return new Promise((ok) => { if (!this.w) return ok(null); this.wait = ok; this.w.postMessage({ id: ++this.id, img, t }, [img]); }); }
 }
 // camera points to glass millimetres; m: { x0, y0, sx, sy } as made by the page
@@ -26,11 +28,12 @@ export function outline(h, m, asp) {
   const s2 = (a, k) => { let x = 0, y = 0, s = 0; for (let i = 0; i < 21; i++) { x += a[i * 2]; y += a[i * 2 + 1]; } x /= 21; y /= 21; for (let i = 0; i < 21; i++) s += (a[i * 2] - x) ** 2 + (a[i * 2 + 1] - y) ** 2; return s; }; const scale = Math.sqrt(s2(P) / Math.max(1e-7, s2(w)));
   let cx = 0, cy = 0; for (const i of [0, 5, 9, 13, 17]) { cx += P[i * 2] / 5; cy += P[i * 2 + 1] / 5; } return { P, scale, cx, cy };
 }
-// the swept area between two poses of one hand, as parts: x, y of both ends then, both ends now, and the two radii
+// How firmly each part lies on the glass: fingertips, heel and edge press, the hollow of the palm hardly touches. In the order of F
+const FIRM = [0.7, 0.8, 1, 0.55, 0.7, 1, 0.55, 0.7, 1, 0.55, 0.7, 1, 0.6, 0.75, 1, 1, 0.35, 0.2, 0.2, 0.95, 0.6, 0.8, 0.8, 0.8];
+// the swept area between two poses of one hand, as parts: x, y of both ends then, both ends now, the two radii, which hand, how firm
 export function sweep(a, b, out, hand) {
-  const s = (a.scale + b.scale) / 2, seg = (ax, ay, bx, by, cx, cy, dx, dy, r0, r1) => out.push(ax, ay, bx, by, cx, cy, dx, dy, r0 * s, r1 * s, hand, 0);
-  for (const [i, j, r0, r1] of F) seg(a.P[i * 2], a.P[i * 2 + 1], a.P[j * 2], a.P[j * 2 + 1], b.P[j * 2], b.P[j * 2 + 1], b.P[i * 2], b.P[i * 2 + 1], r0, r1);
-  const arm = (q) => { let x = q.P[0] - q.cx, y = q.P[1] - q.cy; const l = Math.hypot(x, y) || 1; return [q.P[0] + (x / l) * 0.075 * q.scale, q.P[1] + (y / l) * 0.075 * q.scale]; }, u = arm(a), v = arm(b); seg(a.P[0], a.P[1], u[0], u[1], v[0], v[1], b.P[0], b.P[1], 0.026, 0.028);
+  const s = (a.scale + b.scale) / 2, seg = (ax, ay, bx, by, cx, cy, dx, dy, r0, r1, firm) => out.push(ax, ay, bx, by, cx, cy, dx, dy, r0 * s, r1 * s, hand, firm);
+  F.forEach(([i, j, r0, r1], n) => seg(a.P[i * 2], a.P[i * 2 + 1], a.P[j * 2], a.P[j * 2 + 1], b.P[j * 2], b.P[j * 2 + 1], b.P[i * 2], b.P[i * 2 + 1], r0, r1, FIRM[n]));
 }
 // Follows up to two hands from picture to picture. Returns, for each, the pose before and the pose now.
 export class Tracks {

@@ -2,7 +2,7 @@
 // Lengths in millimetres, y up.
 export const MAX = 1700;
 export class Water {
-  constructor() { this.n = 0; const f = () => new Float32Array(MAX); this.x = f(); this.y = f(); this.r = f(); this.v = f(); this.run = f(); this.sd = f(); this.lim = f(); this.gap = f(); this.a = new Float32Array(MAX * 4); this.b = new Float32Array(MAX * 4); this.tracks = []; this.t = 0; this.seed = 9; this.GW = 48; this.GH = 30; this.fog = new Float32Array(48 * 30).fill(0.9); this.seen = new Uint8Array(48 * 30); this.fell = 0; this.W = 500; this.H = 300; }
+  constructor() { this.n = 0; const f = () => new Float32Array(MAX); this.x = f(); this.y = f(); this.r = f(); this.v = f(); this.run = f(); this.sd = f(); this.lim = f(); this.gap = f(); this.a = new Float32Array(MAX * 4); this.b = new Float32Array(MAX * 4); this.tracks = []; this.t = 0; this.seed = 9; this.GW = 48; this.GH = 30; this.fog = new Float32Array(48 * 30).fill(0.9); this.seen = new Uint8Array(48 * 30); this.done = new Uint8Array(48 * 30); this.fresh = 0; this.fell = 0; this.W = 500; this.H = 300; }
   rnd() { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; }
   size(w, h) { const k = w / this.W; if (Math.abs(k - 1) > 0.001) for (let i = 0; i < this.n; i++) this.x[i] *= k; this.W = w; this.H = h; }
   add(x, y, r) { if (this.n >= MAX || r < 0.12) return -1; const i = this.n++; this.x[i] = x; this.y[i] = y; this.r[i] = r; this.v[i] = this.run[i] = 0; this.sd[i] = this.rnd(); this.lim[i] = 1.5 + 1.5 * this.rnd(); this.gap[i] = 2 + 5 * this.rnd(); return i; }
@@ -37,13 +37,17 @@ export class Water {
     const n = L.length / 12, box = new Float32Array(n * 4); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let i = 0; i < n; i++) { const o = i * 12, r = Math.max(L[o + 8], L[o + 9]) + 3; box[i * 4] = Math.min(L[o], L[o + 2], L[o + 4], L[o + 6]) - r; box[i * 4 + 1] = Math.min(L[o + 1], L[o + 3], L[o + 5], L[o + 7]) - r; box[i * 4 + 2] = Math.max(L[o], L[o + 2], L[o + 4], L[o + 6]) + r; box[i * 4 + 3] = Math.max(L[o + 1], L[o + 3], L[o + 5], L[o + 7]) + r; x0 = Math.min(x0, box[i * 4]); y0 = Math.min(y0, box[i * 4 + 1]); x1 = Math.max(x1, box[i * 4 + 2]); y1 = Math.max(y1, box[i * 4 + 3]); }
     const hit = (px, py, more) => { if (px < x0 || px > x1 || py < y0 || py > y1) return false; for (let i = 0; i < n; i++) { if (px < box[i * 4] || px > box[i * 4 + 2] || py < box[i * 4 + 1] || py > box[i * 4 + 3]) continue; const o = i * 12; if (D(px, py, o) < Math.min(L[o + 8], L[o + 9]) + more) return true; } return false; };
     let took = 0, clear = 0; if (!inside) for (let i = 0; i < this.n; i++) if (hit(this.x[i], this.y[i], 0.2)) { took += this.r[i] ** 3; this.del(i--); }
-    for (let j = 0; j < this.GH; j++) for (let i = 0; i < this.GW; i++) { const k = j * this.GW + i; if (hit(((i + 0.5) / this.GW) * this.W, ((j + 0.5) / this.GH) * this.H, 1.2)) { clear += this.fog[k] * 0.88; this.fog[k] *= 0.12; if (!inside) this.seen[k] = 1; } } this.cleared = clear / (this.GW * this.GH); return took;
+    for (let j = 0; j < this.GH; j++) for (let i = 0; i < this.GW; i++) { const k = j * this.GW + i; if (hit(((i + 0.5) / this.GW) * this.W, ((j + 0.5) / this.GH) * this.H, 1.2)) { if (!inside) { this.seen[k] = 1; if (!this.done[k] && this.fog[k] > 0.3) { this.done[k] = 1; this.fresh++; } } clear += this.fog[k] * 0.88; this.fog[k] *= 0.12; } } this.cleared = clear / (this.GW * this.GH); return took;
   }
   // the water a hand pushes stays along the edges of its stroke
   leave(ax, ay, bx, by, R, s, took) {
     const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy), ux = L ? dx / L : 0, uy = L ? dy / L : 0; s.water = Math.min(150, (s.water || 0) + took * 0.6 + L * 0.10); s.way = (s.way || 0) + L; s.next = s.next ?? 2;
     while (L && s.way > s.next && s.water > 0.02) { const low = ux > 0 ? -1 : 1, side = this.rnd() < 0.36 ? -low : low, big = this.rnd() < (side === low ? 0.10 : 0.02), q = big ? 1.1 + 1.2 * this.rnd() : 0.16 + 0.55 * this.rnd() ** 2, o = R * 1.03 + (this.rnd() - 0.6) * 1.3, k = this.rnd() * L; if (this.noise(s.way * 0.06, 21 + side) > 0.52) this.add(ax + ux * k - uy * side * o, ay + uy * k + ux * side * o, q); s.water -= q ** 3; s.next = s.way + 0.08 + 0.75 * this.rnd() ** 2; }
   }
+  // a hand never takes all of it: small drops stay standing in its path
+  stand(x, y, dx, dy, R, s) { const L = Math.hypot(dx, dy); s.stand = (s.stand || 0) + L; while (L && s.stand > 0) { s.stand -= 5 + 16 * this.rnd(); const o = (this.rnd() * 2 - 1) * R * 1.05, k = this.rnd() + 1.1 * R / L; if (this.noise((x + y) * 0.05, 31) > 0.35) this.add(x - dx * k - (dy / L) * o, y - dy * k + (dx / L) * o, 0.17 + 0.42 * this.rnd() ** 3); } }
+  // how much of the glass a hand has cleared in this visit, 0 to 1
+  cleaned() { let n = 0; for (const q of this.done) n += q; return n / this.done.length; }
   // warm air on one part of the glass
   warm(x, y, R, k) { for (let j = 0; j < this.GH; j++) for (let i = 0; i < this.GW; i++) { const d = Math.hypot((((i + 0.5) / this.GW) * this.W - x) / R, (((j + 0.5) / this.GH) * this.H - y) / (R * 1.12)), f = j * this.GW + i; if (d < 0.9) this.fog[f] = Math.max(0, this.fog[f] - k * (0.4 + this.fog[f]) * Math.min(1, (0.9 - d) * 2)); } }
   // where the hand is lifted, the water it was pushing stays, and most of it comes down
