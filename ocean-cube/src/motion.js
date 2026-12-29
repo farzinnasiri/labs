@@ -1,10 +1,8 @@
 import * as T from 'three'
+import { INSIDE } from './water.js'
 import { sin, cos, clamp, exp, max, min, abs, smooth, mix } from './math.js'
 
-const contactAngles = new T.Euler(0, 0, 0, 'ZXY')
-const contactMatrix = new T.Matrix4()
-const contactBasis = new T.Matrix3()
-const cornerHeight = (m) => (abs(m[1]) + abs(m[4]) + abs(m[7]) - 1) * 0.985
+const cornerHeight = (m) => (abs(m[1]) + abs(m[4]) + abs(m[7]) - 1) * 0.928
 
 // The camera stays in the room. Transform it into the cube to render the
 // interior in local coordinates; invert again to sample the stationary studio.
@@ -15,6 +13,9 @@ export class Motion {
     this.pullBack = 0
     this.zoom = this.zoomTarget = 1
     this.pan = new T.Vector2()
+    this.projection = new T.Vector2()
+    this.frameOffset = new T.Vector2()
+    this.demonstration = 0
     this.panTarget = new T.Vector2()
     this.roomEye = new T.Vector3(3.35, 2.64, 6.8)
     this.forward = new T.Vector2(3.35, 6.8).normalize()
@@ -29,7 +30,7 @@ export class Motion {
     this.pitch = this.roll = this.yaw = 0
     this.speedX = this.speedZ = this.speedY = this.lift = 0
     this.push = new T.Vector2()
-    this.drift = new T.Vector2()
+
     this.flickWait = 0
     this.carried = false
     this.fall = null
@@ -45,7 +46,7 @@ export class Motion {
     this.bind()
   }
 
-  resize(w, h) {
+  resize(w, h, panelBottom = 240) {
     const aspect = w / h
     this.camera.aspect = aspect
     // A taller, more frontal portrait composition buys the water depth
@@ -53,7 +54,16 @@ export class Motion {
     const f = (this.portrait = smooth(1.01, 0.57, aspect))
     this.roomEye.set(mix(3.35, 0.675, f), mix(2.64, 3.61, f), mix(6.8, 7.08, f))
     this.forward.set(this.roomEye.x, this.roomEye.z).normalize()
-    const frame = max(1.705, mix(1.62, 1.13, f) / aspect)
+    // A fixed safe area keeps opening the features panel from moving
+    // the glass. In portrait the short rail sits above the water.
+    const overhead = aspect <= 1.05
+    const top = overhead ? min(panelBottom + 11, h * 0.53) : 0
+    const bottom = overhead ? min(h * 0.18, w * 0.39) : 0
+    const inset = overhead ? 0 : clamp(2 * (300 + h * 0.435) - w, 0, min(292, w * 0.4))
+    const rise = max(0, top - (h - min(h * 0.93, w * 1.17)) * 0.5)
+    this.frameOffset.set(inset / w, overhead ? min(rise * 2, top - bottom) / h : 0)
+    const frame = max(mix(1.875, 1.705, f), mix(1.62, 1.13, f) * h / (w - inset),
+      overhead && rise > 0 ? 1.54 * h / (h - top - bottom) : 0)
     this.camera.fov = (2 * Math.atan(frame / this.roomEye.length()) * 180) / Math.PI
     this.camera.updateProjectionMatrix()
     this.unit = min(w, h)
@@ -65,8 +75,8 @@ export class Motion {
     this.night += (target - this.night) * (1 - exp(-dt * (this.reduced ? 14 : 2.83)))
     if (abs(target - this.night) < 0.001) this.night = target
     for (const ripple of this.ripples) ripple.w += dt
-    const fingerX = drag ? drag.x : 0
-    const fingerY = drag ? drag.y : 0
+    const fingerX = drag ? drag.x : this.demonstration
+    const fingerY = drag ? drag.y : -this.demonstration * 0.34
     let x = fingerX + 0.19 * (keys.has('ArrowRight') - keys.has('ArrowLeft'))
     let y = fingerY + 0.19 * (keys.has('ArrowDown') - keys.has('ArrowUp'))
     const previousShake = this.shakeTime
@@ -74,27 +84,23 @@ export class Motion {
     const t = this.shakeTime
     const burst = t < 1.15 ? Math.min(1, (1.15 - t) * 2.35) : 0
     if (burst) {
-      x += burst * 0.63 * sin(13.5 * t)
-      y += burst * 0.32 * sin(9.8 * t)
-      for (const [at, side, z] of [
-        [0.19, 0.76, 0.44],
-        [0.43, -0.75, -0.53],
-        [0.68, 0.74, -0.08],
-        [0.91, -0.77, 0.57],
-      ]) {
-        if (previousShake < at && t >= at) {
-          this.water.impulse(side, z, 0.239, -3.38)
-          this.water.splash(side, z, 3.8)
-          this.onDisturb?.(side, z, 0.93)
-        }
+      // A single sweep and a short catch throw most of the water
+      // together. The reflected waves do the rest of the breaking.
+      const sweep = smooth(0, 0.125, t) - smooth(0.172, 0.424, t)
+      const catchWave = smooth(0.217, 0.436, t) - smooth(0.494, 0.837, t)
+      x += 0.53 * sweep - 0.42 * catchWave + 0.112 * burst * smooth(0.62, 0.86, t)
+      y += 0.112 * sweep - 0.247 * catchWave + 0.053 * burst
+      if (previousShake < 0.44 && t >= 0.44) {
+        this.water.splash(0.81, -0.25, 3.2)
+        this.onDisturb?.(0.81, -0.25, 0.89)
       }
     }
     const len = Math.hypot(x, y)
-    if (len > 0.51) {
-      x *= 0.51 / len
-      y *= 0.51 / len
+    if (len > 0.445) {
+      x *= 0.445 / len
+      y *= 0.445 / len
     }
-    const hold = !!(drag && drag.dist > 4) || !!burst || !!keys.size
+    const hold = !!(drag && drag.dist > 4) || !!burst || !!keys.size || !!this.demonstration
     if (hold) {
       // The tap recogniser tolerates a little fingertip travel. Only a
       // deliberate lift arms a landing, and a new grip catches a rocking cube.
@@ -104,44 +110,60 @@ export class Motion {
       this.carried = false
       const tilt = Math.hypot(this.pitch, this.roll)
       const incoming = -(this.pitch * this.speedX + this.roll * this.speedZ) / max(tilt, 0.05)
-      this.fall = { lift: this.lift, tilt, incoming, speed: 0, rock: false }
+      const duration = clamp(0.082 + 0.20 * Math.sqrt(tilt) - 0.018 * incoming, 0.082, 0.255)
+      this.fall = {
+        tilt, incoming, duration, age: 0, pitch: this.pitch, roll: this.roll, yaw: this.yaw,
+        vx: this.speedX, vz: this.speedZ, lift: this.lift,
+      }
     }
     const rate = hold ? 19 : 10
-    const damping = (hold ? 1.55 : 0.86) * rate
+    const damping = (hold ? 1.55 : 1.98) * rate
     const prevX = this.speedX
     const prevZ = this.speedZ
     const { x: across, y: along } = this.forward
-    const azimuth = this.reduced ? 0 : 0.034 * sin(0.3 * time)
-    const n = Math.ceil(dt * 120)
-    for (let i = 0; i < n; i++) {
-      const h = dt / n
-      this.speedX += ((y * along - x * across - this.pitch) * rate ** 2 - this.speedX * damping) * h
-      this.speedZ += ((-x * along - y * across - this.roll) * rate ** 2 - this.speedZ * damping) * h
-      this.speedY += ((-x * 0.5 - this.yaw) * rate ** 2 - this.speedY * damping) * h
-      this.pitch += this.speedX * h
-      this.roll += this.speedZ * h
-      this.yaw += this.speedY * h
-      this.lift += ((hold ? 0.113 : 0) - this.lift) * 12 * h
+    let contact
+    if (this.fall && dt) contact = this.setDown(dt)
+    else {
+      const n = Math.ceil(dt * 120)
+      // The mass of water shifts the center of gravity toward the high crest.
+      const { h: heights, ice } = this.water
+      const mid = ice.n >> 1
+      const loadX = hold ? 0.022 * (heights[mid * ice.n + ice.n - 1] - heights[mid * ice.n]) : 0
+      const loadZ = hold ? 0.022 * (heights[ice.n * (ice.n - 1) + mid] - heights[mid]) : 0
+      for (let i = 0; i < n; i++) {
+        const h = dt / n
+        this.speedX += ((y * along - x * across + loadZ - this.pitch) * rate ** 2 - this.speedX * damping) * h
+        this.speedZ += ((-x * along - y * across - loadX - this.roll) * rate ** 2 - this.speedZ * damping) * h
+        this.speedY += ((-x * 0.08 - this.yaw) * rate ** 2 - this.speedY * damping) * h
+        this.pitch += this.speedX * h
+        this.roll += this.speedZ * h
+        this.yaw += this.speedY * h
+        this.lift = burst ? this.lift + (0.009 - this.lift) * 12 * h : 0
+      }
     }
-    if (this.fall && dt) this.checkLanding(azimuth, dt)
-    this.rotation.setFromEuler(new T.Euler(this.pitch, this.yaw + azimuth, this.roll, 'ZXY'))
+    this.rotation.setFromEuler(new T.Euler(this.pitch, this.yaw, this.roll, 'ZXY'))
     this.localToRoom.setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(this.rotation))
     const m = this.localToRoom.elements
     const inv = this.rotation.clone().invert()
     const base = cornerHeight(m)
-    this.drift.lerp(new T.Vector2(x * 0.34, y * 0.26), 1 - exp(-dt * (hold ? 11 : 8)))
+    // The rounded cube is a 0.928 half-extent core plus a 0.072 radius.
+    // Pin the lowest core corner to its initial position on the tabletop.
+    const sx = -Math.sign(m[1]), sz = -Math.sign(m[7])
+    const yaw = this.yaw
     this.center.set(
-      this.drift.x * along + this.drift.y * across,
+      0.928 * ((cos(yaw) - m[0]) * sx + m[3] + (sin(yaw) - m[6]) * sz),
       base + this.lift,
-      -this.drift.x * across + this.drift.y * along,
+      0.928 * ((-sin(yaw) - m[2]) * sx + m[5] + (cos(yaw) - m[8]) * sz),
     )
+    if (contact) this.onLand?.(contact)
     const cam = this.camera
     cam.position.copy(this.roomEye)
     this.coldLift += ((this.water.ice?.amount ?? 0) - this.coldLift) * (1 - exp(-dt * 3.4))
-    cam.position.y += 0.68 * this.coldLift
-    const aim = new T.Vector3(0, this.center.y * 0.78 - 0.137, 0)
-    cam.position.multiplyScalar(1 + 0.21 * base + 0.23 * this.lift)
-    cam.position.y += aim.y
+    cam.position.y += 0.18 * this.coldLift
+    // The camera is anchored to the desk. A little headroom keeps it
+    // stationary until a projected glass corner reaches the safe margin.
+    const aim = new T.Vector3(0, mix(0.035, -0.057, this.portrait), 0)
+    cam.position.add(aim)
     cam.up.set(0, 1, 0).applyQuaternion(inv)
     cam.position.sub(this.center).applyQuaternion(inv)
     cam.lookAt(aim.sub(this.center).applyQuaternion(inv))
@@ -167,11 +189,12 @@ export class Motion {
     }
     let required = 0
     for (let i = 0; i < 8; i++) {
-      corner.set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, i & 4 ? 1 : -1).applyMatrix4(cam.matrixWorldInverse)
-      const extent = max(abs(corner.x) * stretch[0], abs(corner.y) * stretch[5])
+      corner.set(i & 1 ? 0.928 : -0.928, i & 2 ? 0.928 : -0.928, i & 4 ? 0.928 : -0.928)
+        .applyMatrix4(cam.matrixWorldInverse)
+      const extent = max((abs(corner.x) + 0.075) * stretch[0], (abs(corner.y) + 0.075) * stretch[5])
       required = max(required, corner.z + extent / ((0.94 + 0.026 * this.portrait) * cam.zoom))
     }
-    this.pullBack = max(required, this.pullBack * exp(-dt * 6.8))
+    this.pullBack = max(required, this.pullBack * exp(-dt * 4.7))
     if (this.pullBack > 0.0001) {
       cam.translateZ(this.pullBack)
       cam.updateMatrixWorld()
@@ -189,8 +212,9 @@ export class Motion {
     }
     cam.zoom = this.zoom
     cam.updateProjectionMatrix()
-    cam.projectionMatrix.elements[8] = this.pan.x
-    cam.projectionMatrix.elements[9] = this.pan.y
+    this.projection.copy(this.pan).addScaledVector(this.frameOffset, max(0, 2 - this.zoom))
+    cam.projectionMatrix.elements[8] = this.projection.x
+    cam.projectionMatrix.elements[9] = this.projection.y
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert()
     const accel = dt ? 0.0038 / dt : 0
     // Angular acceleration excites the surface before the slower hydrostatic
@@ -212,45 +236,43 @@ export class Motion {
     this.water.update(dt, time, -m[1] / m[4] + this.push.x, -m[7] / m[4] + this.push.y)
   }
 
-  // Follow the same bottom corners as the renderer, just far enough
-  // ahead for the attack to reach the output. Looking at tilt alone can
-  // mistake a mid-air direction change for a landing on diagonal flicks.
-  checkLanding(azimuth, dt) {
-    const fall = this.fall
-    let { pitch, roll, yaw, speedX, speedZ, speedY, lift } = this
-    // One extra frame lets us confirm that the previous pose was a minimum.
-    const lead = this.contactLead + dt
-    const n = Math.ceil(lead * 120)
-    for (let i = 0; i < n; i++) {
-      const h = lead / n
-      speedX -= (100 * pitch + 8.6 * speedX) * h
-      speedZ -= (100 * roll + 8.6 * speedZ) * h
-      speedY -= (100 * yaw + 8.6 * speedY) * h
-      pitch += speedX * h
-      roll += speedZ * h
-      yaw += speedY * h
-      lift -= 12 * lift * h
+  // A loaded edge accelerates toward the desk. Preserve the hand velocity
+  // briefly, then dissipate all but a small fraction at the first contact.
+  setDown(dt) {
+    const f = this.fall
+    f.age += dt
+    const t = min(1, f.age / f.duration)
+    const drop = 1 - t * t
+    const carry = f.duration * t * (1 - t) ** 2
+    const rebound = f.tilt > 0.34 && !this.reduced
+    const r = clamp((f.age - f.duration) / 0.128, 0, 1)
+    const tilt = drop - (rebound ? 0.033 * 4 * r * (1 - r) : 0)
+    const pitch = f.pitch * tilt + f.vx * carry
+    const roll = f.roll * tilt + f.vz * carry
+    this.speedX = (pitch - this.pitch) / dt
+    this.speedZ = (roll - this.roll) / dt
+    this.speedY = 0
+    this.pitch = pitch
+    this.roll = roll
+    this.yaw = f.yaw * drop
+    this.lift = f.lift * drop
+    let contact
+    const output = f.age + this.contactLead
+    if (!f.landed && output >= f.duration) {
+      f.landed = true
+      contact = { speed: 2 * f.tilt / f.duration, x: f.roll, lift: f.lift, rock: false }
     }
-    const tilt = Math.hypot(pitch, roll)
-    const closing = -(pitch * speedX + roll * speedZ) / max(tilt, 1e-6)
-    fall.tilt = max(fall.tilt, tilt)
-    if (closing > fall.speed) {
-      fall.speed = closing
-      fall.x = -speedZ
-      fall.z = speedX
+    if (rebound && !f.rock && output >= f.duration + 0.128) {
+      f.rock = true
+      contact = { speed: 0.132 * f.tilt / 0.128, x: -f.roll, lift: 0, rock: true }
     }
-    contactAngles.set(pitch, yaw + azimuth, roll)
-    contactBasis.setFromMatrix4(contactMatrix.makeRotationFromEuler(contactAngles))
-    const height = lift + cornerHeight(contactBasis.elements)
-    const turned = fall.descending && height >= fall.height && fall.height < (fall.rock ? 0.045 : 0.095)
-    fall.descending = height < fall.height
-    fall.height = height
-    const level = tilt < 0.002 && lift < 0.009 && fall.speed < 0.085
-    if (lift > 0.035 || !(turned || level)) return
-    if (!fall.rock || fall.speed > 0.08) this.onLand?.(fall)
-    // Only the first rebound of a steep swing can lift the far edge
-    // appreciably. Let it rise before looking for a second approach.
-    this.fall = !fall.rock && fall.speed > 1.65 ? { lift: 0, tilt: 0, speed: 0, rock: true } : null
+    if (t === 1 && (!rebound || r === 1)) {
+      // The desk absorbs the remaining angular momentum. Letting it enter
+      // the free spring would start a second, unintended bounce.
+      this.speedX = this.speedZ = 0
+      this.fall = null
+    }
+    return contact
   }
 
   tap(u, v) {
@@ -262,18 +284,46 @@ export class Motion {
       new T.Vector3(),
     )
     if (!point) return
+    // Match the flat-face refraction and cavity transform in compose.frag.
+    // The thin outer bevel clamps to the nearest point in the water.
+    const normal = new T.Vector3(
+      Math.abs(point.x) > 0.99999 ? Math.sign(point.x) : 0,
+      Math.abs(point.y) > 0.99999 ? Math.sign(point.y) : 0,
+      Math.abs(point.z) > 0.99999 ? Math.sign(point.z) : 0,
+    ).normalize()
+    const cosine = -dir.dot(normal)
+    const eta = 1 / 1.492
+    const bend = eta * cosine - Math.sqrt(1 - eta * eta * (1 - cosine * cosine))
+    dir.multiplyScalar(eta).addScaledVector(normal, bend)
+    const stretch = new T.Vector3(INSIDE / 0.888, INSIDE / 0.832, INSIDE / 0.888)
+    point.y -= 0.056
+    point.multiply(stretch)
+    dir.multiply(stretch).normalize()
+    const inner = new T.Box3(new T.Vector3().setScalar(-INSIDE), new T.Vector3().setScalar(INSIDE))
+    const entry = new T.Ray(point, dir).intersectBox(inner, new T.Vector3())
+    if (entry) point.copy(entry)
+    else inner.clampPoint(point, point)
+    dir.subVectors(point, cam.position).normalize()
     const mark = this.ripples[this.nextRipple]
-    mark.set(point.x, point.y, point.z, 0)
     this.nextRipple = (this.nextRipple + 1) % this.ripples.length
     const depth = point.y
-    if (depth > 0.57 && dir.y < -0.02) {
-      point.addScaledVector(dir, (0.57 - depth) / dir.y)
+    // Intersect the actual sloping surface seen through the lid. A side
+    // tap below the waterline still sends its bubbles up that same wall.
+    if (depth > this.water.height(point.x, point.z) && dir.y < -0.02) {
+      let lo = 0, hi = (depth + INSIDE) / -dir.y
+      for (let i = 0; i < 10; i++) {
+        const t = (lo + hi) / 2
+        const height = this.water.height(point.x + dir.x * t, point.z + dir.z * t)
+        if (depth + dir.y * t > height) lo = t
+        else hi = t
+      }
+      point.addScaledVector(dir, hi)
     }
-    const x = clamp(point.x, -0.859, 0.859)
-    const z = clamp(point.z, -0.859, 0.859)
+    const x = clamp(point.x, -0.913, 0.913)
+    const z = clamp(point.z, -0.913, 0.913)
+    mark.set(x, point.y, z, 0)
     if (depth > 0.422 && this.water.ice.solidAt(x, z)) {
       mark.w = 10
-      document.getElementById('hint').classList.remove('breaking')
       if (this.water.ice.crack(x, z)) {
         this.syncIce()
         this.water.splash(x, z, 3.8)
@@ -282,9 +332,10 @@ export class Motion {
       }
       return
     }
-    this.water.impulse(x, z, 0.14, 4.45)
+    this.onGesture?.('tap')
+    this.water.impulse(x, z, 0.102, 4.52)
     this.onWaterTap?.(x, z, depth)
-    this.onDisturb?.(x, z, 1.04, depth)
+    this.onDisturb?.(x, z, 0.65, depth)
   }
 
   // Zoom around the point under the fingers, with a small framing margin.
@@ -297,15 +348,15 @@ export class Motion {
     this.panTarget.x = clamp(this.panTarget.x, -maxX, maxX)
     this.panTarget.y = clamp(this.panTarget.y, -maxY, maxY)
     this.zoomTarget = next
-    this.reveal()
   }
 
   shake() {
+    this.onGesture?.('shake')
     this.inspect(1)
     this.water.ice.shatter()
     this.syncIce()
     this.shakeTime = 0
-    this.water.impulse(-0.68, 0.38, 0.32, 2.8)
+    this.water.throwSurge()
     this.water.splash(-0.68, 0.38, 3.9)
     this.onDisturb?.(-0.68, 0.38, 1.6)
   }
@@ -316,16 +367,13 @@ export class Motion {
     button.setAttribute('aria-pressed', String(cold))
     button.dataset.caption = cold ? 'Thaw' : 'Freeze'
     document.body.classList.toggle('freezing', cold)
-    const hint = document.getElementById('hint')
-    hint.classList.toggle('breaking', cold)
-    hint.textContent = cold ? 'Tap the ice to crack it' : ''
     document.getElementById('swell').dataset.caption = cold ? 'Break the ice' : 'Shake'
   }
 
   toggleIce() {
+    this.onGesture?.('freeze')
     this.water.ice.toggle()
     this.syncIce()
-    this.reveal()
   }
 
   toggleLight() {
@@ -335,10 +383,6 @@ export class Motion {
     button.setAttribute('aria-pressed', String(this.dark))
     button.dataset.caption = this.dark ? 'Daylight' : 'Moonlight'
     if (!this.reduced) this.water.impulse(-0.38, 0.13, 0.24, 1.7)
-  }
-
-  reveal() {
-    document.getElementById('hint').classList.add('used')
   }
 
   bind() {
@@ -379,7 +423,6 @@ export class Motion {
       }
       this.drag = { id: e.pointerId, u: e.clientX, v: e.clientY, x: 0, y: 0, dist: 0 }
       this.shakeTime = 10
-      this.reveal()
     })
     c.addEventListener('pointermove', (e) => {
       contacts.get(e.pointerId)?.set(e.clientX, e.clientY)
@@ -393,6 +436,7 @@ export class Motion {
       const x = e.clientX - d.u,
         y = e.clientY - d.v
       d.dist = max(d.dist, Math.hypot(x, y))
+      if (d.dist > 16) this.onGesture?.('drag')
       d.x = (1.42 * x) / this.unit
       d.y = (1.42 * y) / this.unit
     })
@@ -419,7 +463,7 @@ export class Motion {
     bindButton('eclipse', () => this.toggleLight())
     bindButton('swell', () => this.shake())
     window.addEventListener('keydown', (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return
       if (e.code === 'KeyH' && !e.repeat) {
         c.focus({ preventScroll: true })
         document.body.classList.toggle('clean')
@@ -435,7 +479,7 @@ export class Motion {
         if (!e.repeat) this.shake()
       } else if (e.code.startsWith('Arrow')) {
         e.preventDefault()
-        this.reveal()
+        this.onGesture?.('drag')
         this.keys.add(e.code)
       }
     })

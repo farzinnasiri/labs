@@ -93,27 +93,31 @@ function body(b) {
 
 function flippers(b) {
   for (const side of [-1, 1]) {
-    b.rings(36, 12, (t, a) => {
+    b.rings(52, 18, (u, a) => {
+      const t = sin(u * PI * 0.5)
+      const tip = Math.sqrt(1 - t * t)
       const front = cos(a),
         upper = sin(a)
-      const width = (0.033 + 0.022 * sin(PI * t)) * Math.sqrt(1 - t * t)
-      const leading = (0.0036 * sin(t * 73) + 0.0016 * cos(t * 117)) * smooth(0.43, 1, front)
+      const width = (0.035 + 0.02 * sin(PI * t)) * tip
+      const leading = tip * (0.0012 * sin(t * 61) + 0.00055 * cos(t * 95)) * smooth(0.43, 1, front)
       const sweep = -0.239 * t + 0.023 * sin(3.43 * t)
       const x = 0.165 + sweep + width * front + leading
-      const y = -0.03 - 0.205 * t + 0.034 * t * t + 0.012 * upper * (1 - t * t) + front * (0.006 - 0.021 * t)
+      const y = -0.03 - 0.205 * t + 0.034 * t * t + tip * (0.013 * upper + front * (0.006 - 0.019 * t))
       const z = side * (0.064 + 0.21 * t + 0.011 * sin(PI * t) + front * width * 0.66)
       const white = smooth(0.08, 0.55, t + 0.11 * front + 0.09 * upper)
       b.point(V(x, y, z), blend(hide, ivory, white), 2, t, 1)
     })
     // Horizontal flukes with a central notch, irregular trailing edges and
     // slightly raised tips. Their animation is coupled to the last vertebra.
-    b.rings(26, 12, (t, a) => {
+    b.rings(40, 16, (u, a) => {
+      const t = sin(u * PI * 0.5)
+      const tip = Math.sqrt(1 - t ** 6)
       const leading = -0.375 + 0.032 * sin(PI * t) - 0.14 * t ** 2.36
       const trailing =
-        -0.458 - 0.065 * smooth(0.0, 0.29, t) - 0.017 * t + 0.033 * sin(PI * t) + 0.0023 * sin(78 * t)
+        -0.458 - 0.065 * smooth(0.0, 0.29, t) - 0.017 * t + 0.033 * sin(PI * t) + 0.00091 * sin(67 * t)
       const front = 0.5 + 0.5 * cos(a)
-      const x = mix(trailing, leading, front)
-      const y = 0.003 + 0.015 * sin(a) * (1 - t * t) + 0.016 * t * t + 0.008 * (1 - front)
+      const x = mix(trailing, leading, 0.5 + (front - 0.5) * tip)
+      const y = 0.003 + 0.015 * sin(a) * (1 - t * t) + 0.016 * t * t + 0.008 * (1 - front) * tip
       const z = side * (0.003 + t * 0.182)
       const mark = smooth(0.12, -0.64, sin(a)) * 0.86 + smooth(0.8, 0.99, t) * 0.09
       b.point(V(x, y, z), blend(ink, ivory, mark), 3, t, 1)

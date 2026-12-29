@@ -7,9 +7,15 @@ export class FrameBudget {
   count = 0
 
   resize(width, height, dpr) {
-    this.base = Math.min(1.85, dpr, Math.sqrt(2800000 / (width * height)))
+    this.base = Math.min(2, dpr, Math.sqrt(3960000 / (width * height)))
     this.stable = this.missed = this.count = 0
-    return this.base * this.factor
+    return this.scale
+  }
+
+  // The first drop removes beam samples, geometry and bevel taps. Only
+  // sustained misses after that start reducing the output resolution.
+  get scale() {
+    return this.base * Math.min(1, this.factor / 0.82)
   }
 
   measure(ms) {
@@ -29,6 +35,6 @@ export class FrameBudget {
       }
     } else this.stable = 0
     this.count = this.missed = 0
-    return before !== this.factor ? this.base * this.factor : 0
+    return before !== this.factor ? this.scale : 0
   }
 }

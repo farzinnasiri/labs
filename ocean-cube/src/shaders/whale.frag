@@ -33,7 +33,7 @@ void main(){
     float freckles=smoothstep(.75,.95,detail.z)*smoothstep(.38,.75,cloud.y);
     float barnacles=smoothstep(.64,.89,grain.y)*smoothstep(.56,.86,detail.w);
     paint+=vec3(.49,.46,.39)*(freckles*.39+barnacles*.88);
-    if(part>1.5)paint*=1.-.6*smoothstep(.65,.94,detail.z*cloud.y*1.43);
+    if(part>1.5)paint*=1.-.17*smoothstep(.54,.91,detail.z*cloud.y*1.31);
     n=normalize(n+.064*(grain.xyz-.5)+.043*(detail.xyz-.5));
   }
   float lit=sat(dot(n,uSun));

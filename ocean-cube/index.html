@@ -35,101 +35,42 @@
         </svg>
         <h1>Ocean Cube</h1>
       </header>
-      <div id="hint" role="status">Drag to tilt &nbsp; / &nbsp; Tap to ripple</div>
       <nav aria-label="Ocean controls">
-        <button id="sound" aria-label="Mute sound" aria-pressed="false" aria-keyshortcuts="M" data-caption="Mute">
-          <svg
-            width="23"
-            height="23"
-            viewBox="0 0 28 28"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.55"
-            stroke-linejoin="round"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M4 10.5h4L14 5v18l-6-5.5H4z" />
-            <path class="audible" d="M18 10.4a5.2 5.2 0 0 1 0 7.2M21 7a9.9 9.9 0 0 1 0 14" />
-            <path class="muted" d="m18.7 11 6 6m0-6-6 6" />
-          </svg>
-        </button>
-        <button
-          id="eclipse"
-          aria-label="Moonlight"
-          aria-pressed="false"
-          data-caption="Moonlight"
-          aria-keyshortcuts="N"
-        >
-          <svg
-            width="23"
-            height="23"
-            viewBox="0 0 28 28"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.55"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path
-              class="moon"
-              d="M12 3.6a10.5 10.5 0 1 0 12.4 12.7A9.1 9.1 0 0 1 12 3.6Zm7.8-.5v5m-2.5-2.5h5"
-            />
-            <g class="sun">
-              <circle cx="14" cy="14" r="5.4" />
-              <path d="M14 2v3m0 18v3M2 14h3m18 0h3M5.5 5.5l2 2m13 13 2 2m0-17-2 2m-13 13-2 2" />
-            </g>
-          </svg>
-        </button>
-        <button
-          id="freeze"
-          aria-label="Freeze the surface"
-          aria-pressed="false"
-          aria-keyshortcuts="F"
-          data-caption="Freeze"
-        >
-          <svg
-            width="23"
-            height="23"
-            viewBox="0 0 28 28"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.47"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <g class="snow">
-              <path d="M14 2v24M10.8 4.6 14 8l3.2-3.4M10.8 23.4 14 20l3.2 3.4" />
-              <path transform="rotate(60 14 14)" d="M14 2v24M10.8 4.6 14 8l3.2-3.4M10.8 23.4 14 20l3.2 3.4" />
-              <path
-                transform="rotate(120 14 14)"
-                d="M14 2v24M10.8 4.6 14 8l3.2-3.4M10.8 23.4 14 20l3.2 3.4"
-              />
-            </g>
-            <g class="thaw">
-              <path d="M14 2.5c-1.6 4-7.5 9.5-7.5 15a7.5 7.5 0 0 0 15 0c0-5.5-5.9-11-7.5-15Z" />
-              <path d="M10 17a4 4 0 0 0 3.3 4.1" />
-            </g>
-          </svg>
-        </button>
-        <button id="swell" aria-label="Shake the cube" data-caption="Shake" aria-keyshortcuts="Space">
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 32 32"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.6"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
-          >
-            <path d="M9 10l12-3 3 13-12 3zM4 13l2 9M28 17l-2-9" />
-          </svg>
-        </button>
+        <div class="rail">
+          <button id="sound" aria-label="Mute sound" aria-pressed="false" aria-keyshortcuts="M" data-caption="Mute">
+            <svg viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="audible" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 5.7a9 9 0 0 1 0 12.6"/><path class="muted" d="m16 10 5 5m0-5-5 5"/></svg>
+          </button>
+          <button id="eclipse" aria-label="Moonlight" aria-pressed="false" data-caption="Moonlight" aria-keyshortcuts="N">
+            <svg viewBox="0 0 24 24"><path class="moon" d="M10.5 3.3a8.9 8.9 0 1 0 10.1 10.6A7.6 7.6 0 0 1 10.5 3.3ZM17.7 3v4.6M15.4 5.3H20"/><g class="sun"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></g></svg>
+          </button>
+          <button id="freeze" aria-label="Freeze the surface" aria-pressed="false" aria-keyshortcuts="F" data-caption="Freeze">
+            <svg viewBox="0 0 24 24"><g class="snow"><path id="arm" d="M12 2v20M9.6 4.3 12 6.7l2.4-2.4m-4.8 15.4 2.4-2.4 2.4 2.4"/><use href="#arm" transform="rotate(60 12 12)"/><use href="#arm" transform="rotate(120 12 12)"/></g><path class="thaw" d="M12 2.6C10 6.4 5.5 10 5.5 14.6a6.5 6.5 0 1 0 13 0c0-4.6-4.5-8.2-6.5-12ZM9 15a3 3 0 0 0 2.5 2.8"/></svg>
+          </button>
+          <button id="swell" aria-label="Shake the cube" data-caption="Shake" aria-keyshortcuts="Space">
+            <svg viewBox="0 0 24 24"><g transform="rotate(-13 12 12)"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M2.5 9v7m19-8v7M6 12q3-2 6 0t6 0"/></g></svg>
+          </button>
+          <button id="features" aria-label="Rendering features" aria-controls="panel" aria-expanded="false" data-caption="Features">
+            <svg viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></svg>
+          </button>
+          <button id="replay" aria-label="Replay tutorial" data-caption="Replay tutorial">
+            <svg viewBox="0 0 24 24"><path d="M4.6 8.4A8.3 8.3 0 1 1 4 14M4 3.7v5h5"/><path d="m10.5 9 4.6 3-4.6 3z"/></svg>
+          </button>
+        </div>
+        <section id="panel" aria-label="Rendering features" inert></section>
       </nav>
+      <aside id="guide" hidden aria-label="Tutorial">
+        <div id="instruction" role="status" aria-live="polite"></div>
+        <svg id="route" viewBox="0 0 150 56" aria-hidden="true">
+          <path d="M5 49Q54 3 142 8" stroke-dasharray="3 5"/><path d="m133 1 10 7-11 6"/>
+        </svg>
+        <div id="pointer">
+          <svg viewBox="0 0 36 42" aria-hidden="true">
+            <path class="mouse" d="M2 2 9 31l6-9 7 11 5-3-7-11 11-2Z"/>
+            <path class="finger" d="M5 20V5a3 3 0 0 1 6 0v11-3a3 3 0 0 1 6 0v3-1a3 3 0 0 1 6 0v3a3 3 0 0 1 6 0v8c0 12-15 17-22 8L1 25c-2-4 1-6 4-5Z"/>
+          </svg>
+        </div>
+        <button id="skip">Skip</button>
+      </aside>
       <div id="notice" role="status" hidden></div>
     </main>
     <script type="module" src="./src/main.js"></script>

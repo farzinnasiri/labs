@@ -3,55 +3,49 @@ uniform mat4 uDiveClip;
 uniform sampler2D uDiveScene;
 uniform sampler2D uDiveDepth;
 
-// A second, steeper projection follows the mean refracted viewing direction.
-// Reproject once using its depth to avoid painting a second copy of the scene
-// onto the surface when a trough passes in front of a nearby fish.
+// Keep the image on one continuous refracted projection. Depth controls
+// visibility and attenuation only, never the offset of a silhouette.
+vec4 diveSample(vec2 uv,float start,float slope,float travel,float lod){
+  float depth=texture2D(uDiveDepth,uv).r;
+  float path=(depth-start)/slope;
+  float visible=(1.-smoothstep(.992,1.,depth))*smoothstep(-.04,.04+.18*lod,path)
+    *(1.-smoothstep(travel-.095-.13*lod,travel+.075+.11*lod,path));
+  vec3 hit=textureLod(uDiveScene,uv,lod).rgb;
+  vec3 shade=mix(vec3(.008,.309,.454),hit,exp(-vec3(.69,.31,.17)*max(.0,path)));
+  return vec4(shade,1.)*visible;
+}
+
 vec3 submerged(vec3 p,vec3 ray,float travel){
   vec3 start=(uDiveClip*vec4(p,1.)).xyz*.5+.5;
   vec3 stepDir=(uDiveClip*vec4(ray,0.)).xyz*.5;
-  vec2 guess=start.xy+stepDir.xy*(travel*.57);
-  float z=texture2D(uDiveDepth,guess).r;
-  float t=clamp((z-start.z)/max(.001,stepDir.z),.0,travel);
-  vec2 uv=start.xy+stepDir.xy*t;
-  vec4 hit=texture2D(uDiveScene,uv);
-  float depth=texture2D(uDiveDepth,uv).r;
-  float path=(depth-start.z)/max(.001,stepDir.z);
-  bool found=hit.a>.05 && path<min(travel+.015,3.) && path>.0;
+  vec2 uv=start.xy+stepDir.xy*(.78+.22*min(travel,1.35));
+  // Blur over the footprint of a refracted pixel. Near a fold the
+  // second projection no longer resolves a silhouette at all.
+  float stretch=max(length(dFdx(uv)),length(dFdy(uv)))*704.;
+  float activity=smoothstep(.04,.44,uEnergy);
+  float lod=clamp(log2(max(1.,stretch))+.96*activity,0.,5.6);
+  vec2 r=vec2(.00098,.00049)*(1.+lod);
+  float slope=max(.001,stepDir.z);
+  vec4 image=diveSample(uv,start.z,slope,travel,lod)*.32;
+  image+=.17*(diveSample(uv+r,start.z,slope,travel,lod)+diveSample(uv-r,start.z,slope,travel,lod));
+  r=vec2(-r.y,r.x);
+  image+=.17*(diveSample(uv+r,start.z,slope,travel,lod)+diveSample(uv-r,start.z,slope,travel,lod));
   vec3 endPoint=p+ray*travel;
   float deep=1.-smoothstep(-.86,.46,endPoint.y);
-  vec3 fog=mix(vec3(.066,.637,.702),vec3(.008,.127,.28),deep);
-  // A ray terminating on a side wall sees the refracted room through the
-  // second pane, softened by extinction across the water column.
-  float rear=1.-smoothstep(.0,.11,edge-max(abs(endPoint.x),abs(endPoint.z)));
+  vec3 fog=mix(vec3(.025,.367,.471),vec3(.008,.162,.287),deep);
   vec3 farSide=texture2D(uBackdrop,project(endPoint)).rgb;
-  fog=mix(fog,fog*.64+farSide*vec3(.155,.18,.129),rear*.68);
-  vec3 transmitted=found?hit.rgb:fog;
-  float len=found?path:travel;
-  vec3 tint=mix(vec3(.008,.196,.366),vec3(.014,.54,.631),smoothstep(-.32,.93,p.y));
-  vec3 absorb=found?vec3(1.34,.566,.398):vec3(1.29,.681,.527);
-  vec3 col=mix(tint,transmitted,exp(-absorb*len));
-  col+=vec3(.12,.426,.372)*caustic(endPoint.xz+ray.xy*.36)*.38;
+  fog=mix(fog,fog*.64+farSide*vec3(.155,.18,.129),.68*(1.-deep));
+  vec3 col=image.rgb+fog*(1.-image.a);
+  col=mix(col,fog,.16+.28*activity+.46*smoothstep(1.7,5.25,lod));
+  col+=vec3(.075,.296,.29)*caustic(endPoint.xz+ray.xy*.36)*.13;
   return col;
 }
-vec3 skyInWater(vec3 d){
+vec3 skyInWater(vec3 p,vec3 d){
   vec3 v=uFrame*d;
-  float x=dot(v,vec3(.891,0.,-.453));
-  float y=v.y;
-  // Intense, narrow reflections of broken daylight against the darker room.
-  float window=strip(x+.112,.16,.152)*strip(y-.473,.029,.153);
-  float tall=strip(x+.203,.053,.019)*strip(y-.61,.146,.11);
-  float lintel=strip(y-.258,.014,.022)*strip(x+.17,.225,.12);
-  float black=strip(y-.141,.035,.16);
-  vec3 sky=mix(vec3(.071,.192,.238),vec3(.29,.488,.55),smoothstep(-.17,.73,y));
-  sky+=pale*window*.61+warm*tall*1.06+pale*lintel*.53;
-  sky+=vec3(.28,.65,.82)*strip(x-.29,.069,.168);
-  sky*=1.-.24*black;
-  vec2 pane=(vec2(x,y)-vec2(.121,.49))*mat2(.912,.41,-.41,.912);
-  float reflection=softBox(pane,vec2(.148,.173),.054);
-  float mullion=strip(pane.x-.036,.003,.022)+strip(pane.y-.011,.006,.02);
-  sky+=vec3(.49,.645,.692)*reflection*(1.-sat(mullion));
-  sky+=vec3(.461,.481,.452)*strip(pane.x+.224,.003,.027)*strip(pane.y-.12,.213,.042);
-  return sky;
+  float glimmer=pow(sat(dot(v,normalize(uWindowRay))),52.);
+  vec2 pane=paneAt(uFrame*p+uCenter,v);
+  float daylight=opening(pane,.24)*(1.-.7*muntin(pane,.12));
+  return vec3(.083,.184,.217)+pale*(.35*daylight+glimmer*.76);
 }
 
 vec3 topLight(vec3 p,vec3 d,vec3 n,float approach,float wet,vec3 behind){
@@ -59,7 +53,15 @@ vec3 topLight(vec3 p,vec3 d,vec3 n,float approach,float wet,vec3 behind){
   float f=sat(dot(-d,incident));
   float fresnel=.026+.974*pow5(1.-f);
   vec3 bounce=reflect(d,incident);
-  vec3 ray=refract(d,incident,.751);
+  // Short capillaries carry highlights, broad waves bend the scene below.
+  float moving=smoothstep(.04,.44,uEnergy);
+  vec2 swell=wind(p.xz*.49,uTime*.53)*.51;
+  vec3 broad=normalize(vec3(swell.x,1.,swell.y));
+  vec2 slope=water(p.xz).gb;
+  vec3 swellNormal=normalize(vec3(slope.x,1.+length(slope)*.87,slope.y));
+  vec3 transmitted=normalize(mix(broad,swellNormal,.23+.39*moving));
+  float detail=smoothstep(.025,.25,length(n.xz-slope));
+  vec3 ray=refract(d,normalize(mix(transmitted,n,.089+.21*detail)),.534);
   float lengthInside=max(.001,slab(p,1./ray,edge).y);
   vec3 col;
   if(wet>.5){
@@ -68,22 +70,23 @@ vec3 topLight(vec3 p,vec3 d,vec3 n,float approach,float wet,vec3 behind){
     col=mix(behind,gleam,max(fresnel,1.-smoothstep(.60,.71,f)));
   }else{
     col=submerged(p,ray,lengthInside);
-    vec3 shine=skyInWater(bounce);
-    // Diffuse daylight from the high window. Keep the fine mullion
-    // reflections without tracing black bands across the quiet surface.
-    float soft=(1.-smoothstep(.0,.32,uEnergy))*.48;
-    shine=mix(shine,vec3(.27,.58,.67)+.39*vec3(.4,.69,.74)*sat(bounce.y),soft);
-    col=mix(col,shine,min(.99,.105+fresnel));
-    col+=.36*warm*pow(sat(dot(bounce,uSun)),110.);
-    float sun=dot(uFrame*bounce,normalize(vec3(-.72,.565,-.78)));
-    col+=vec3(1.,.945,.84)*pow(sat(sun),122.)*1.1;
-    col+=pale*.12*line(approach,.052);
+    if(uReflections>0.){
+    vec3 reflection=reflect(d,normalize(mix(broad,n,.38+.39*moving)));
+    vec3 shine=skyInWater(p,reflection);
+    // Short waves reflect narrow patches of the bright upper window.
+    float flash=exp(-sq(((uFrame*bounce).y-.51)/.113));
+    shine+=vec3(.69,.86,.92)*flash*smoothstep(.049,.31,length(n.xz));
+    col=mix(col,shine,uReflections*min(.84,fresnel*(.87-.32*moving)));
+    float sun=dot(uFrame*bounce,normalize(uWindowRay));
+    col+=uReflections*warm*1.2*pow(sat(sun),390.);
+    }
+    col+=pale*.082*line(approach,.034);
   }
   return col;
 }
 
 float microFoam(vec2 p,float amount){
-  if(amount<.015)return 0.;
+  if(uSplashes==0. || amount<.015)return 0.;
   // The first two scales break the foam into ribbons. A finer layer
   // picks out the lit side of individual bubbles as the ribbons stretch.
   vec2 warp = noise4(p*11.7 + vec2(.38,-.31)*uTime).rg-.5;
@@ -96,7 +99,8 @@ float microFoam(vec2 p,float amount){
   float veil = (.35+.63*bead.r)*foam + lace*.43;
   float rim=1.-smoothstep(.016,.11,abs(bead.g-.49));
   float lather=smoothstep(.15,.55,amount)*smoothstep(.23,.71,bank.g+.16*bead.w);
-  return min(1.,veil+.23*lather+.14*lather*rim)*smoothstep(.032,.59,amount)*.96;
+  float film=smoothstep(.15,.83,amount)*smoothstep(.28,.61,clusterValue);
+  return min(1.,.52*lace+.82*rim+.09*veil)*film;
 }
 
 // A travelling drop stretches behind its head. The space it has just
@@ -126,7 +130,8 @@ vec3 dropLayer(vec3 col,vec2 p,float amount,float frequency){
   return mix(col,bead,mask)+vec3(.3,.6,.72)*track*.235;
 }
 vec3 glassFilm(vec3 bg,vec3 p,float dist){
-  if(abs(p.y)>.956||dist<.003)return bg;
+  if(uSplashes==0. || abs(p.y)>.956||dist<.003)return bg;
+  vec3 original=bg;
   bool front=abs(p.z)>abs(p.x);
   float x=front?p.x:p.z;
   float row=front?(p.z>0.?.125:.625):(p.x>0.?.375:.875);
@@ -172,5 +177,5 @@ vec3 glassFilm(vec3 bg,vec3 p,float dist){
   }
   float coverage=smoothstep(-.008,.036,wet.w-p.y)*smoothstep(.013,.072,dist);
   vec3 drops=dropLayer(bg,uv,coverage,10.36);
-  return dropLayer(drops,uv+vec2(17.,.016*uTime),coverage*.69,25.9);
+  return mix(original,dropLayer(drops,uv+vec2(17.,.016*uTime),coverage*.69,25.9),uSplashes);
 }

@@ -1,3 +1,4 @@
+import { Controls } from './controls.js'
 import { FrameBudget } from './quality.js'
 import { Water } from './water.js'
 import { Motion } from './motion.js'
@@ -12,7 +13,8 @@ const params = new URLSearchParams(location.search)
 
 function start() {
   const engine = new Engine(canvas, motion)
-  const sound = new OceanSound(motion, engine)
+  const sound = new OceanSound(motion)
+  const controls = new Controls(motion, engine)
   let previous,
     handle,
     lost = false
@@ -25,12 +27,14 @@ function start() {
     budget.factor = Math.min(1, Math.max(0.56, Number(params.get('tier')) || 1))
   }
   function resize() {
-    motion.resize(innerWidth, innerHeight)
+    motion.resize(innerWidth, innerHeight, controls.panel.offsetHeight + controls.nav.offsetTop)
+    controls.resize()
     const ratio = budget.resize(innerWidth, innerHeight, devicePixelRatio)
     engine.resize(innerWidth, innerHeight, forced ? Math.max(0.4, Math.min(forced, 2)) : ratio, budget.factor)
   }
   function draw(dt) {
     elapsed += dt
+    controls.update(dt)
     motion.update(dt, elapsed)
     engine.update(dt, elapsed)
     engine.draw(dt, elapsed)
@@ -77,6 +81,7 @@ function start() {
   resume()
   if (params.has('test')) {
     window.__pelagic = {
+      controls,
       sound,
       motion,
       engine,
@@ -91,6 +96,7 @@ function start() {
       advance(n = 1) {
         for (let i = 0; i < n - 1; i++) {
           elapsed += 1 / 60
+          controls.update(1 / 60)
           motion.update(1 / 60, elapsed)
           engine.update(1 / 60, elapsed)
         }

@@ -6,10 +6,10 @@ export const INSIDE = 0.958
 export const LEVEL = 0.57
 const N = 112
 const dx = (2 * INSIDE) / (N - 1)
-const step = 1 / 144
+const step = 1 / 180
 const speed = 1.54
-const scale = (speed / dx) ** 2 * step
-const calm = exp(-1.3 * step)
+const pressure = speed ** 2 * step / dx
+const calm = exp(-1.82 * step)
 
 // Four traveling wind waves are separable. Precompute the x terms once
 // and rotate them by a shared phase per row. The same ripples then need
@@ -31,11 +31,39 @@ for (let i = 0; i < N; i++) {
 
 // The grid and its velocity live in the vessel's frame. Free slip at the four
 // walls, with the normal pressure gradient driven by gravity in that frame.
+const lid = INSIDE - LEVEL - 0.004
+
+// Raise the plane by the volume displaced at the lid. In each row the
+// clipped heights form an arithmetic series. Sweep along the steeper axis.
+function waterline(gx, gz) {
+  const peak = (abs(gx) + abs(gz)) * INSIDE
+  if (peak <= lid) return 0
+  const across = max(abs(gx), abs(gz)) * dx
+  const down = min(abs(gx), abs(gz)) * dx
+  let offset = 0
+  for (let pass = 0; pass < 3; pass++) {
+    let excess = 0, free = N * N
+    for (let j = 0; j < N; j++) {
+      const high = peak + offset - lid - j * down
+      if (high <= 0) break
+      const count = min(N, Math.ceil(high / across))
+      excess += count * (high - 0.5 * (count - 1) * across)
+      free -= count
+    }
+    offset += (excess - offset * N * N) / free
+  }
+  return offset
+}
+
 export class Water {
   constructor() {
     this.ice = new Ice(N, INSIDE)
     this.h = new Float32Array(N * N)
     this.v = new Float32Array(N * N)
+    // Face-centred discharge. Each face belongs to both adjacent cells,
+    // so the volume leaving one always enters its neighbour.
+    this.fluxX = new Float32Array(N * N)
+    this.fluxZ = new Float32Array(N * N)
     this.data = new Float32Array(N * N * 4)
     this.foam = new Float32Array(N * N)
     this.flash = new Float32Array(N * N)
@@ -49,11 +77,12 @@ export class Water {
     this.debt = 0
     this.energy = 0
     this.spill = 0
+    this.head = new Float32Array(N * N)
     this.update(0, 0, 0, 0)
   }
 
   impulse(x, z, radius, power) {
-    const { v } = this
+    const { fluxX, fluxZ } = this
     const radius2 = radius * radius
     const xa = max(0, Math.floor((x + INSIDE - 3 * radius) / dx))
     const xb = min(N, Math.ceil((x + INSIDE + 3 * radius) / dx))
@@ -61,58 +90,90 @@ export class Water {
       const dz = j * dx - INSIDE - z
       if (abs(dz) > 3 * radius) continue
       for (let i = xa; i < xb; i++) {
-        const r2 = ((i * dx - INSIDE - x) ** 2 + dz * dz) / radius2
+        const ax = i * dx - INSIDE - x
         const k = j * N + i
-        v[k] += (r2 - 1) * exp(-r2) * power * (1 - this.ice.mask[k])
+        const impulse = 0.5 * power * (1 - this.ice.mask[k])
+        const sx = ax + 0.5 * dx
+        const sz = dz + 0.5 * dx
+        if (i < N - 1) fluxX[k] += impulse * sx * exp(-(sx * sx + dz * dz) / radius2)
+        if (j < N - 1) fluxZ[k] += impulse * sz * exp(-(ax * ax + sz * sz) / radius2)
+      }
+    }
+  }
+
+  throwSurge(strength = 1) {
+    // Impart momentum across the entire tank with zero flow at the panes.
+    for (let j = 0, k = 0; j < N; j++) {
+      const z = 2 * j / (N - 1) - 1
+      for (let i = 0; i < N; i++, k++) {
+        const x = 2 * i / (N - 1) - 1
+        this.fluxX[k] -= strength * (1 - x * x) * (0.56 + 0.19 * z + 0.064 * sin(7 * z + 2 * x))
+        this.fluxZ[k] += strength * (1 - z * z) * (0.17 - 0.09 * x + 0.045 * cos(9 * x - z))
       }
     }
   }
 
   advance(gx, gz) {
-    const { h, v } = this
-    const nx = gx * dx
-    const nz = gz * dx
-    const frozen = this.ice.amount > 0
+    const { h, head, v, fluxX: x, fluxZ: z, ice } = this
+    // Measure pressure relative to the sealed equilibrium so gravity
+    // cannot keep pumping water uphill through a submerged lid.
+    const offset = waterline(gx, gz)
+    for (let j = 0, k = 0; j < N; j++) {
+      const row = offset + gz * (j * dx - INSIDE) - gx * INSIDE
+      for (let i = 0; i < N; i++, k++) head[k] = h[k] - min(lid, row + gx * dx * i)
+    }
+    const frozen = ice.amount > 0
+    // A reduced active depth gives the correct long-wave speed in a
+    // deep, short vessel. More water crosses the face under a high crest.
     for (let j = 0, p = 0; j < N; j++) {
       for (let i = 0; i < N; i++, p++) {
         const y = h[p]
-        const a = i ? h[p - 1] : y - nx
-        const b = i === N - 1 ? y + nx : h[p + 1]
-        const c = j ? h[p - N] : y - nz
-        const d = j === N - 1 ? y + nz : h[p + N]
-        const delta = a + b + c + d - 4 * y
-        v[p] = clamp((v[p] + delta * scale) * calm, -4.5, 4.5)
-        if (frozen) v[p] *= 1 - this.ice.mask[p]
+        if (i < N - 1) {
+          const slope = head[p + 1] - head[p]
+          const depth = max(0.24, 1 + 0.46 * (h[p + 1] + y))
+          const push = pressure * depth * slope
+          const drag = frozen ? 1 - max(ice.mask[p], ice.mask[p + 1]) : 1
+          x[p] = clamp((x[p] - push) * calm * drag, -1.28, 1.28)
+        }
+        if (j < N - 1) {
+          const slope = head[p + N] - head[p]
+          const depth = max(0.24, 1 + 0.46 * (h[p + N] + y))
+          const push = pressure * depth * slope
+          const drag = frozen ? 1 - max(ice.mask[p], ice.mask[p + N]) : 1
+          z[p] = clamp((z[p] - push) * calm * drag, -1.28, 1.28)
+        }
+      }
+    }
+    // A limited diffusion flux rounds breaking faces. Compute the rate
+    // everywhere before advancing the surface so the stencil is symmetric.
+    for (let j = 0, p = 0; j < N; j++) {
+      for (let i = 0; i < N; i++, p++) {
+        const y = head[p]
+        const flow = (i ? x[p - 1] : 0) - x[p] + (j ? z[p - N] : 0) - z[p]
+        const curve = (i ? head[p-1] : y) + (i < N-1 ? head[p+1] : y)
+          + (j ? head[p-N] : y) + (j < N-1 ? head[p+N] : y) - 4*y
+        v[p] = clamp(flow / dx + curve * 15, -4.7, 4.7) * (frozen ? 1 - ice.mask[p] : 1)
       }
     }
     let mean = 0
     for (let i = 0; i < h.length; i++) {
       let y = h[i] + v[i] * step
-      if (frozen) y *= 1 - 0.031 * this.ice.mask[i]
-      if (y > 0.385) {
-        // Keep the strongest actual lid contact across the substeps. By
-        // the time the renderer sees it the crest may already be receding.
-        if (v[i] > this.lidSpeed) {
-          this.lidSpeed = v[i]
-          this.lidCell = i
-        }
-        y = 0.385
-        v[i] *= -0.29
-      }
-      if (y < -0.98) {
-        y = -0.98
-        v[i] *= -0.24
+      if (frozen) y *= 1 - 0.031 * ice.mask[i]
+      if (y > lid || y < -0.91) {
+        y = clamp(y, -0.91, lid)
+        v[i] = (y - h[i]) / step
+        x[i] *= 0.83
+        z[i] *= 0.83
       }
       h[i] = y
       mean += y
     }
-    // Return the volume displaced by brief impacts on the lid.
+    // Distribute the displacement of cells touching the sealed lid.
     mean /= h.length
     for (let i = 0; i < h.length; i++) h[i] -= mean
   }
 
   update(dt, time, slopeX, slopeZ) {
-    this.lidSpeed = 0
     this.ice.update(dt)
     this.debt += min(dt, 0.055)
     while (this.debt >= step) {
@@ -120,7 +181,7 @@ export class Water {
       this.debt -= step
     }
     const { h, data, v, foam } = this
-    const decay = exp(-2.01 * dt)
+    const decay = exp(-2.2 * dt)
     const fading = exp(-1.61 * dt)
     let energy = 0
     let spike = 0
@@ -166,8 +227,8 @@ export class Water {
         const wall = i < 3 || i > N - 4 || j < 3 || j > N - 4
         // Whitecaps form on the rising side of a steep crest. Leave the
         // receding trough darker, with a lace of older bubbles on the walls.
-        const steep = min(3, x * x + z * z)
-        const stress = speed * (wall ? 0.86 : 0.53) + 0.38 * steep + max(0, data[p] - 0.88) * 4
+        const steep = min(3, x * x + z * z) * min(1, speed * 1.65)
+        const stress = speed * (wall ? 0.86 : 0.53) + 0.38 * steep
         const rise = clamp((h[k] - 0.012) * 7, 0, 1)
         const breaker = rise * max(0, 0.64 * v[k] + 0.83 * steep - 0.41)
         const source = max(0, stress - 0.68) * 2.84 + breaker * 5.45
@@ -246,12 +307,12 @@ export class Water {
   // A splash excites a cluster of short waves at the point of impact.
   // Space and rapid reversals seed the smaller crests of the next breaker.
   splash(x, z, power) {
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 5; i++) {
       const a = i * 2.39996 + x * 17 - z * 11
       const r = 0.046 + 0.0256 * i
       const u = clamp(x + r * cos(a), -0.947, 0.947)
       const w = clamp(z + r * sin(a), -0.947, 0.947)
-      this.impulse(u, w, 0.035 + 0.012 * (i % 3), power * (i % 2 ? 1 : -0.81))
+      this.impulse(u, w, 0.063 + 0.018 * (i % 3), power * (i % 2 ? 0.51 : -0.43))
     }
   }
 
@@ -260,7 +321,16 @@ export class Water {
     const i = clamp(Math.round((x + INSIDE) / dx), 0, N - 1)
     const j = clamp(Math.round((z + INSIDE) / dx), 0, N - 1)
     const k = j * N + i
-    return [this.data[k * 4 + 1], this.data[k * 4 + 2], this.v[k]]
+    return [this.data[k * 4 + 1], this.data[k * 4 + 2], this.v[k], this.fluxX[k], this.fluxZ[k]]
+  }
+
+  // A spray drop hitting the wall extends the wet track above the bulk wave.
+  cling(x, y, z) {
+    const front = abs(z) > abs(x)
+    const face = front ? (z > 0 ? 0 : 2) : (x > 0 ? 1 : 3)
+    const column = Math.round(((front ? x : z) / INSIDE + 1) * (N - 1) / 2)
+    const i = (face * N + clamp(column, 0, N - 1)) * 4
+    this.panes[i + 3] = max(this.panes[i + 3], y)
   }
 
   height(x, z) {
