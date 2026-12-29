@@ -1,0 +1,75 @@
+# Credits
+
+The furniture and ornaments come from [Poly Haven](https://polyhaven.com/license), released under CC0. They have been simplified, cut into pieces and repacked. The room, the books and the rug pattern were made in code.
+
+## Models
+
+- [Sofa_01](https://polyhaven.com/a/Sofa_01)
+- [ArmChair_01](https://polyhaven.com/a/ArmChair_01)
+- [GreenChair_01](https://polyhaven.com/a/GreenChair_01)
+- [Ottoman_01](https://polyhaven.com/a/Ottoman_01)
+- [gothic_coffee_table](https://polyhaven.com/a/gothic_coffee_table)
+- [chinese_tea_table](https://polyhaven.com/a/chinese_tea_table)
+- [side_table_tall_01](https://polyhaven.com/a/side_table_tall_01)
+- [ClassicConsole_01](https://polyhaven.com/a/ClassicConsole_01)
+- [ClassicNightstand_01](https://polyhaven.com/a/ClassicNightstand_01)
+- [vintage_grandfather_clock_01](https://polyhaven.com/a/vintage_grandfather_clock_01)
+- [Chandelier_01](https://polyhaven.com/a/Chandelier_01)
+- [mantel_clock_01](https://polyhaven.com/a/mantel_clock_01)
+- [alarm_clock_01](https://polyhaven.com/a/alarm_clock_01)
+- [Television_01](https://polyhaven.com/a/Television_01)
+- [boombox](https://polyhaven.com/a/boombox)
+- [Ukulele_01](https://polyhaven.com/a/Ukulele_01)
+- [Camera_01](https://polyhaven.com/a/Camera_01)
+- [marble_bust_01](https://polyhaven.com/a/marble_bust_01)
+- [horse_statue_01](https://polyhaven.com/a/horse_statue_01)
+- [concrete_cat_statue](https://polyhaven.com/a/concrete_cat_statue)
+- [carved_wooden_elephant](https://polyhaven.com/a/carved_wooden_elephant)
+- [lion_head](https://polyhaven.com/a/lion_head)
+- [antique_ceramic_vase_01](https://polyhaven.com/a/antique_ceramic_vase_01)
+- [ceramic_vase_01](https://polyhaven.com/a/ceramic_vase_01)
+- [ceramic_vase_02](https://polyhaven.com/a/ceramic_vase_02)
+- [ceramic_vase_04](https://polyhaven.com/a/ceramic_vase_04)
+- [brass_vase_01](https://polyhaven.com/a/brass_vase_01)
+- [brass_vase_03](https://polyhaven.com/a/brass_vase_03)
+- [brass_goblets](https://polyhaven.com/a/brass_goblets)
+- [brass_candleholders](https://polyhaven.com/a/brass_candleholders)
+- [tea_set_01](https://polyhaven.com/a/tea_set_01)
+- [jug_01](https://polyhaven.com/a/jug_01)
+- [wine_bottles_01](https://polyhaven.com/a/wine_bottles_01)
+- [chess_set](https://polyhaven.com/a/chess_set)
+- [fancy_picture_frame_01](https://polyhaven.com/a/fancy_picture_frame_01)
+- [fancy_picture_frame_02](https://polyhaven.com/a/fancy_picture_frame_02)
+- [hanging_picture_frame_03](https://polyhaven.com/a/hanging_picture_frame_03)
+- [standing_picture_frame_01](https://polyhaven.com/a/standing_picture_frame_01)
+- [standing_picture_frame_02](https://polyhaven.com/a/standing_picture_frame_02)
+- [throw_pillows_01](https://polyhaven.com/a/throw_pillows_01)
+- [potted_plant_02](https://polyhaven.com/a/potted_plant_02)
+- [potted_plant_04](https://polyhaven.com/a/potted_plant_04)
+- [rubber_duck_toy](https://polyhaven.com/a/rubber_duck_toy)
+- [carrot_cake](https://polyhaven.com/a/carrot_cake)
+- [strawberry_chocolate_cake](https://polyhaven.com/a/strawberry_chocolate_cake)
+- [croissant](https://polyhaven.com/a/croissant)
+- [food_apple_01](https://polyhaven.com/a/food_apple_01)
+- [lemon](https://polyhaven.com/a/lemon)
+- [food_pomegranate_01](https://polyhaven.com/a/food_pomegranate_01)
+- [food_pears_asian_01](https://polyhaven.com/a/food_pears_asian_01)
+- [wooden_bowl_01](https://polyhaven.com/a/wooden_bowl_01)
+- [dutch_ship_medium](https://polyhaven.com/a/dutch_ship_medium)
+- [vintage_suitcase](https://polyhaven.com/a/vintage_suitcase)
+- [vintage_oil_lamp](https://polyhaven.com/a/vintage_oil_lamp)
+- [football](https://polyhaven.com/a/football)
+- [lambis_shell](https://polyhaven.com/a/lambis_shell)
+- [vintage_telephone_wall_clock](https://polyhaven.com/a/vintage_telephone_wall_clock)
+
+## Textures
+
+- [herringbone_parquet](https://polyhaven.com/a/herringbone_parquet)
+- [dark_wood](https://polyhaven.com/a/dark_wood)
+- [velour_velvet](https://polyhaven.com/a/velour_velvet)
+- [plastered_wall](https://polyhaven.com/a/plastered_wall)
+
+## Libraries and fonts
+
+- [Rapier](https://rapier.rs) is used under the Apache License 2.0. Its licence is in `public/rapier-LICENSE.txt`.
+- Cormorant Garamond is used under the SIL Open Font License 1.1. Its licence is in `public/font-OFL.txt`.

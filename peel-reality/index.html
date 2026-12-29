@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>Peel Reality</title>
+<meta name="description" content="A still life you can peel off the screen, layer by layer, until nothing is left.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+<canvas id="view" aria-label="A still life by the sea. Drag any edge or corner to peel it away."></canvas>
+<button id="nothing" aria-label="This is the end, and the beginning. Press anywhere." hidden>
+<span>Nothing is drawn here.</span>
+<span>So what are you reading?</span>
+<span>This is the end, and the beginning. <b>Press anywhere.</b></span>
+</button>
+<p id="say" role="status"></p>
+<p id="fail" hidden></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

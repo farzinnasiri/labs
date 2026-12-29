@@ -1,0 +1,10 @@
+// Renders the sounds of src/synth.js once and packs them into three MP3 files, in the order in which the story needs them. usage: node tools/build-sounds.mjs   (needs ffmpeg)
+// Every file starts with a short pulse at a known place, because MP3 decoders differ in how much silence they put in front. Loops carry a piece of themselves before and after, so that their seam stays clean.
+import fs from 'node:fs'; import { execFileSync as run } from 'node:child_process'; import { synth } from '../src/synth.js';
+let sd = 11; Math.random = () => { sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0; return sd / 4294967296; };
+const SR = 48000, PULSE = 6000, GAP = 3000, B = synth(SR), names = Object.keys(B), mono = names.filter(n => B[n].length === 1), early = ['loop_flutter', 'loop_paper'], rest = names.filter(n => B[n].length === 2 && !early.includes(n)), index = {}; fs.mkdirSync('raw/work', { recursive: true });
+for (const [k, list, ch, rate] of [['sound-hits', mono, 1, '80k'], ['sound-books', early, 2, '128k'], ['sound-room', rest, 2, '128k']]) {
+  const at = {}; let n = PULSE + GAP; for (const m of list) { n += GAP; at[m] = [n, B[m][0].length]; n += B[m][0].length + GAP; } const pcm = new Float32Array((n + GAP) * ch); for (let c = 0; c < ch; c++) for (let i = -8; i <= 8; i++) pcm[(PULSE + i) * ch + c] = .9 * Math.exp(-i * i / 6);
+  for (const m of list) { const [s, len] = at[m], loop = m.startsWith('loop_'); for (let c = 0; c < ch; c++) for (let i = loop ? -GAP : 0; i < len + (loop ? GAP : 0); i++) pcm[(s + i) * ch + c] = B[m][c][(i + len) % len]; }
+  fs.writeFileSync(`raw/work/${k}.f32`, Buffer.from(pcm.buffer)); run('ffmpeg', ['-v', 'error', '-y', '-f', 'f32le', '-ar', String(SR), '-ac', String(ch), '-i', `raw/work/${k}.f32`, '-c:a', 'libmp3lame', '-b:a', rate, '-compression_level', '0', '-map_metadata', '-1', `public/assets/${k}.mp3`]); index[k] = at; console.log(k, list.length, 'sounds', (n / SR).toFixed(1), 's', (fs.statSync(`public/assets/${k}.mp3`).size / 1024).toFixed(0), 'KB'); }
+fs.writeFileSync('src/sounds.json', JSON.stringify({ pulse: PULSE, files: index }) + '\n');

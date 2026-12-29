@@ -1,0 +1,29 @@
+@font-face { font-family: Fell; src: url(./fonts/im-fell-english-latin-400-normal.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: Fell; font-style: italic; src: url(./fonts/im-fell-english-latin-400-italic.woff2) format('woff2'); font-display: block; }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; background: #0b0a08; color: #f7efdc; font: 400 20px/1.35 Fell, Georgia, serif; -webkit-font-smoothing: antialiased; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; cursor: none; touch-action: none; }
+canvas.plain { cursor: default; }
+/* The only place for words: one line, and under it the one thing to do. */
+#line { position: fixed; left: 50%; top: 4.2vh; transform: translateX(-50%); width: min(60rem, 92vw); text-align: center; pointer-events: none; opacity: 0; transition: opacity .22s; }
+#line.on { opacity: 1; }
+#line p { font-size: clamp(23px, 2.35vw, 40px); line-height: 1.16; text-wrap: balance; text-shadow: 0 0 18px rgb(12 8 4 / .95), 0 0 5px rgb(12 8 4 / .8), 0 1px 3px rgb(12 8 4 / .9); }
+#line b { display: inline-block; margin-top: .5em; padding: .3em .8em .36em; font-weight: 400; font-size: clamp(19px, 1.5vw, 26px); color: #17110a; background: #f5efe2; box-shadow: 0 0 0 3px #17110a, 0 4px 18px rgb(10 5 0 / .5); }
+#line b:empty { display: none; }
+#skip { position: fixed; right: 18px; top: 14px; padding: 8px 10px; font: italic 400 17px Fell, Georgia, serif; color: #f7efdc; background: none; border: 0; opacity: 0; pointer-events: none; transition: opacity .8s; cursor: pointer; text-shadow: 0 0 8px rgb(12 8 4 / .95), 0 1px 2px rgb(12 8 4 / .9); }
+#skip.on { opacity: .8; pointer-events: auto; }
+#skip:hover, #skip:focus-visible { opacity: 1; text-decoration: underline; }
+/* A paper label, like the ones on pinned specimens: legible on torches, faces or night. */
+#who { position: fixed; left: 0; top: 0; width: max-content; pointer-events: none; opacity: 0; transition: opacity .2s; font-size: 17px; line-height: 1.24; color: #2b1a0d; padding: 8px 13px 9px; background: linear-gradient(#f0e4c9, #e4d3ae); box-shadow: 0 1px 0 #fff6 inset, 0 3px 12px rgb(10 5 0 / .55); }
+#who.on { opacity: 1; }
+#who > * { display: block; font-weight: 400; white-space: nowrap; }
+#who > :empty { display: none; }
+#who b { font-size: 21px; line-height: 1.15; }
+#who i { color: #6a4f35; }
+#who em { color: #a1380e; }
+#who.tag { margin-top: -58px; }
+#who.tag::after { content: ''; position: absolute; left: 0; top: 0; height: calc(100% + 58px); width: 2px; background: #e4d3ae; box-shadow: 0 0 5px rgb(10 5 0 / .8); }
+#who.far { padding: 3px 10px 4px; margin-top: -30px; }
+#who.far::after { height: calc(100% + 30px); }
+#who.far > :not(b) { display: none; }
+#who.far b { font-size: 22px; }

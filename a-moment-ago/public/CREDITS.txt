@@ -1,0 +1,19 @@
+A Moment Ago
+
+The mirror, the steam, the water, the light, the room and the sound are made by the code of this page. No photographs, recordings or fonts by others are included.
+
+The hand is found with work by others, served from this site (folder "hand"):
+
+MediaPipe Tasks Vision 0.10.35, by Google (The MediaPipe Authors)
+  Apache License 2.0, full text in hand/LICENSE.txt
+  https://github.com/google-ai-edge/mediapipe
+  Files: vision.js (from vision_bundle.cjs, only its last line, a reference to a source map, removed), vision_wasm_internal.js (unchanged),
+  vision_wasm_internal.wasm.gz (unchanged, packed), programs.json.gz (the graphics programs this library creates, written down so that they can be prepared early).
+  The library contains, among others, TensorFlow Lite and XNNPACK, OpenCV and Protocol Buffers, under their own open licences.
+
+Hand Landmarker (full), model by Google
+  Apache License 2.0, as stated in its model card "Hand Tracking (Lite/Full) with Fairness", October 2021
+  https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full
+  File: hand_landmarker.task.gz (unchanged, packed)
+
+worker.js, which runs both, belongs to this piece. It refuses every request to another site.

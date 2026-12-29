@@ -1,0 +1,19 @@
+{
+  "name": "accidental-religion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5213 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5213 --strictPort",
+    "playstyles": "node tools/playstyles.mjs"
+  },
+  "dependencies": {
+    "@fontsource/im-fell-english": "^6.0.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}

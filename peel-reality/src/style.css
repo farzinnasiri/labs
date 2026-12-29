@@ -1,0 +1,19 @@
+@font-face { font-family: Archivo; src: url('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: Mono; src: url('@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2') format('woff2'); }
+* { margin: 0; box-sizing: border-box; }
+html, body { height: 100%; overflow: hidden; background: #000; overscroll-behavior: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+#view.held { cursor: grabbing; }
+#nothing { position: fixed; inset: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5em; padding: 6vmin; background: #000; border: 0; color: #ece6da; font: 500 clamp(25px, 3.3vw, 64px)/1.25 Archivo, sans-serif; text-align: center; text-wrap: balance; cursor: none; outline: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#nothing[hidden] { display: none; }
+#nothing span { opacity: 0; transition: opacity 1.4s; }
+#nothing span.on { opacity: 1; }
+#nothing span:last-child { margin-top: 1.6em; font-size: max(18px, .5em); font-weight: 400; color: #a9a398; }
+#nothing b { font-weight: 500; color: #ece6da; }
+#nothing.open { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Ccircle cx='16' cy='16' r='3.5' fill='%23fff'/%3E%3Ccircle cx='16' cy='16' r='12' fill='none' stroke='%23fff' stroke-opacity='.45'/%3E%3C/svg%3E") 16 16, pointer; }
+#nothing.open:focus-visible b { text-decoration: underline; text-underline-offset: .3em; }
+#nothing.gone { background: none; pointer-events: none; }
+#nothing.gone span { opacity: 0; transition-duration: .7s; }
+#say { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#fail { position: fixed; inset: 0; margin: auto; height: 3em; width: min(80%, 32em); color: #ccc; font: 16px/1.5 Archivo, sans-serif; text-align: center; }
+#fail[hidden] { display: none; }
