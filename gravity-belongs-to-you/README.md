@@ -2,7 +2,7 @@
 
 A tidy drawing room. Hold the mouse button and gravity moves to your cursor: books stream off the shelves, the furniture follows, and the room packs itself into a small planet. Keep holding, and see where it takes you. Let go early, and Space puts everything back.
 
-**[Try it](https://labs.farzin.space/gravity-belongs-to-you/)** or [watch the video](screenshots/gravity-belongs-to-you.mp4), which gives the ending away.
+**[Try it](https://labs.farzin.space/gravity-belongs-to-you/)**
 
 ![The room before you touch it](screenshots/order.jpg)
 

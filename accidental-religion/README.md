@@ -2,7 +2,7 @@
 
 Three thousand tiny people can see your cursor, and they have never seen anything like it. Click, and lightning strikes. Hold, and bread falls. Somebody happened to be hopping at the time, so now everybody hops.
 
-**[Try it](https://labs.farzin.space/accidental-religion/)** or [watch the video](screenshots/accidental-religion.mp4)
+**[Try it](https://labs.farzin.space/accidental-religion/)**
 
 ![Your cursor arrives](screenshots/arrival.jpg)
 
