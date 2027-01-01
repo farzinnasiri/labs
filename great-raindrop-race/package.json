@@ -1,0 +1,15 @@
+{
+  "name": "great-raindrop-race",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5216 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5216 --strictPort",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
