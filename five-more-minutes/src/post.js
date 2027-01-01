@@ -1,0 +1,32 @@
+import * as T from 'three';
+import { NOISE } from './glsl.js';
+// Lens: depth of field, bloom, film response. View depth travels in the alpha channel of the scene buffer.
+const V = 'varying vec2 u;void main(){u=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}';
+export class Post {
+  constructor(r) {
+    this.r = r; this.cam = new T.Camera(); this.tri = new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.tri.frustumCulled = false; this.scene = new T.Scene(); this.scene.add(this.tri);
+    const rt = (s = 0, depth = false) => new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: s, depthBuffer: depth, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
+    this.main = rt(4, true); this.half = rt(); this.dof = rt(); this.down = [rt(), rt(), rt(), rt(), rt()]; this.up = [rt(), rt(), rt(), rt()];
+    const mk = (f, u) => new T.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShader: V, fragmentShader: 'precision highp float;varying vec2 u;' + f, uniforms: u });
+    const C = `uniform float zf,ap,mr,slab;float coc(float z){float d=z-zf;d=sign(d)*max(0.,abs(d)-slab);return clamp(ap*d/max(z,.01),-1.,1.)*mr;}`; this.lens = { zf: { value: 200 }, ap: { value: 1 }, mr: { value: 10 }, slab: { value: 0 } };   // slab: depth either side of the focus that stays sharp
+    this.mHalf = mk(`uniform sampler2D a;uniform vec2 px;${C}void main(){vec4 s=vec4(0);float w=0.,z=1e9;for(int i=0;i<4;i++){vec4 t=texture2D(a,u+(vec2(i&1,i>>1)-.5)*px);t.rgb=min(t.rgb,vec3(7.));float k=1./(1.+max(t.r,max(t.g,t.b))*.25);s.rgb+=t.rgb*k;w+=k;z=min(z,t.a);}gl_FragColor=vec4(s.rgb/w,coc(z));}`, { a: { value: this.main.texture }, px: { value: new T.Vector2() }, ...this.lens });
+    this.mDof = mk(`uniform sampler2D a;uniform vec2 px;uniform float mr;${NOISE}void main(){vec4 c=texture2D(a,u);float cs=abs(c.a);vec3 col=c.rgb;float tot=1.,big=cs,r=.7;float an=ign(gl_FragCoord.xy)*6.283;float sc=mr*mr/92.;for(int i=0;i<64;i++){if(r>=mr)break;an+=2.39996323;vec4 s=texture2D(a,u+vec2(cos(an),sin(an))*px*r);float ss=abs(s.a);if(s.a>c.a)ss=min(ss,cs*2.);float m=smoothstep(r-.7,r+.7,ss);col+=mix(col/tot,s.rgb,m);tot+=1.;if(s.a<-1.)big=max(big,ss*m);r+=sc/r;}gl_FragColor=vec4(col/tot,big);}`, { a: { value: this.half.texture }, px: { value: new T.Vector2() }, mr: this.lens.mr });
+    this.mDown = mk(`uniform sampler2D a;uniform vec2 px;uniform float th;void main(){vec3 s=texture2D(a,u).rgb*4.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)*2.-1.)*px;s+=texture2D(a,u+o).rgb*2.+texture2D(a,u+vec2(o.x,0.)*(i<2?1.5:0.)+vec2(0.,o.y)*(i<2?0.:1.5)).rgb;}s/=16.;float l=max(s.r,max(s.g,s.b));s*=max(0.,l-th)/max(l,1e-4);gl_FragColor=vec4(s,1.);}`, { a: { value: null }, px: { value: new T.Vector2() }, th: { value: 0 } });
+    this.mUp = mk(`uniform sampler2D a,b;uniform vec2 px;void main(){vec3 s=texture2D(b,u).rgb*4.;for(int i=0;i<4;i++){vec2 o=(vec2(i&1,i>>1)*2.-1.)*px;s+=texture2D(b,u+o).rgb*2.+texture2D(b,u+vec2(o.x,0.)*(i<2?1.5:0.)+vec2(0.,o.y)*(i<2?0.:1.5)).rgb;}gl_FragColor=vec4(texture2D(a,u).rgb+s/16.*.85,1.);}`, { a: { value: null }, b: { value: null }, px: { value: new T.Vector2() } });
+    this.grade = { exposure: { value: 1 }, seed: { value: 0 }, asp: { value: 1 }, fade: { value: 1 }, flash: { value: 0 }, ab: { value: 0 }, warm: { value: new T.Vector3(1, 1, 1) } };
+    this.mOut = mk(`uniform sampler2D a,d,b;uniform vec2 px;uniform float exposure,seed,asp,fade,flash,ab;uniform vec3 warm;${C}${NOISE}
+vec3 agx(vec3 c){const mat3 m=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);const mat3 k=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0990297440797205,-.0989611768448433,1.15107367264116);
+ c=m*c;c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);vec3 x2=c*c,x4=x2*x2;c=15.5*x4*x2-40.14*x4*c+31.96*x4-6.868*x2*c+.4298*x2+.1191*c-.00232;float l=dot(c,vec3(.2126,.7152,.0722));c=l+(pow(max(c,0.),vec3(1.16))*1.03-l)*1.22;return max(k*c,0.);}
+vec3 get(vec2 v){vec4 f=texture2D(a,v);vec2 e=px*2.2;vec4 h=texture2D(d,v)*.2;for(int i=0;i<8;i++){float a=float(i)*.7853982;h+=texture2D(d,v+vec2(cos(a),sin(a))*e*(i%2==0?1.5:1.))*(i%2==0?.08:.12);}if(any(isnan(f))||any(isinf(f)))f=vec4(h.rgb,zf);float k=smoothstep(.45,1.6,max(abs(coc(f.a)),h.a));return mix(f.rgb,h.rgb,k);}
+void main(){vec2 q=u-.5;float r2=dot(q*vec2(min(asp,1.6),1.),q*vec2(min(asp,1.6),1.));vec2 o=q*r2*(.004+ab);vec3 c=vec3(get(u-o).r,get(u).g,get(u+o).b);c+=texture2D(b,u).rgb*.055;c*=warm*exposure*(1.-.42*smoothstep(.12,.95,r2*1.5));
+ c=agx(c);c=pow(c,vec3(2.2));c=mix(c,vec3(.80,.93,.55),flash);float g=hash(gl_FragCoord.xy+seed)+hash(gl_FragCoord.yx+seed*1.7)-1.;float l=dot(c,vec3(.3,.6,.1));c=pow(max(c,0.),vec3(1./2.2));c+=g*(.020*(1.-l)+.004);gl_FragColor=vec4(c*fade,1.);}`, { a: { value: this.main.texture }, d: { value: this.dof.texture }, b: { value: this.up[0].texture }, px: { value: new T.Vector2() }, ...this.lens, ...this.grade });
+  }
+  size(w, h) { this.w = w; this.h = h; this.main.setSize(w, h); const s = (t, k) => t.setSize(Math.max(2, w >> k), Math.max(2, h >> k)); s(this.half, 1); s(this.dof, 1); this.down.forEach((t, i) => s(t, i + 2)); this.up.forEach((t, i) => s(t, i + 2)); this.lens.mr.value = h * .0125; this.grade.asp.value = w / h; }
+  pass(m, t) { this.tri.material = m; this.r.setRenderTarget(t); this.r.render(this.scene, this.cam); }
+  render(scene, cam) {
+    const r = this.r; r.setRenderTarget(this.main); r.clear(); r.render(scene, cam); this.mHalf.uniforms.px.value.set(1 / this.w, 1 / this.h); this.pass(this.mHalf, this.half); this.mDof.uniforms.px.value.set(2 / this.w, 2 / this.h); this.pass(this.mDof, this.dof);
+    let src = this.dof; this.down.forEach((t, i) => { const m = this.mDown.uniforms; m.a.value = src.texture; m.px.value.set(1 / src.width, 1 / src.height); m.th.value = i ? 0 : .6; this.pass(this.mDown, t); src = t; });
+    for (let i = 3; i >= 0; i--) { const m = this.mUp.uniforms; m.a.value = this.down[i].texture; m.b.value = src.texture; m.px.value.set(1 / src.width, 1 / src.height); this.pass(this.mUp, this.up[i]); src = this.up[i]; }
+    this.mOut.uniforms.px.value.set(1 / this.w, 1 / this.h); this.grade.seed.value = Math.random() * 50; this.pass(this.mOut, null);
+  }
+}

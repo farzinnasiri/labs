@@ -1,0 +1,25 @@
+<!doctype html><body style="margin:0;background:#000"><canvas id=c width=1024 height=2304 style="display:block"></canvas><script>
+// Everything printed on the phone. 20 px = 1 mm. Coordinates below were measured in a 665 x 1500 px front view.
+const g=c.getContext('2d');g.fillStyle=g.strokeStyle='#fff';const K=20/12.9,X=p=>512+(p-332)*K,Y=p=>1152+(750-p)*-K;
+const T=(s,x,y,h,w=1.16,wt=700,a=0)=>{g.save();g.translate(X(x),Y(y));g.rotate(a);g.scale(w,1);g.font=`${wt} ${h*K}px "Helvetica Neue",Helvetica,Arial`;g.textAlign='center';g.textBaseline='middle';g.fillText(s,0,0);g.restore()};
+// digits and letters
+for(const[d,x,y,t,tx,ty]of[['2',304,1036,'abc',352,1040],['3',547,1002,'def',501,1021],['4',122,1108,'ghi',166,1130],['5',307,1142,'jkl',352,1147],['6',541,1107,'mno',501,1130],['7',128,1211,'pqrs',171,1235],['8',307,1247,'tuv',350,1252],['9',535,1211,'wxyz',497,1234],['0',309,1353,'',0,0],['1',110,1002,'',0,0]]){T(d,x,y,33,1.2,800);if(t)T(t,tx,ty,23,1.16,500)}
+g.lineWidth=3*K;g.lineCap='round';const P=(pts,w=3,cl)=>{g.lineWidth=w*K;g.beginPath();pts.forEach(([a,b],i)=>i?g.lineTo(X(a),Y(b)):g.moveTo(X(a),Y(b)));cl&&g.closePath();g.stroke()};
+// voicemail, star, plus, space, shift, hash
+for(const x of[143,171]){g.beginPath();g.arc(X(x),Y(1022),8.5*K,0,7);g.stroke()}P([[143,1031],[171,1031]]);
+for(let i=0;i<3;i++){const a=Math.PI/2+i*Math.PI/3,q=15;P([[142+Math.cos(a)*q,1324+Math.sin(a)*q],[142-Math.cos(a)*q,1324-Math.sin(a)*q]],4.5)}
+P([[171,1338],[185,1338]]);P([[178,1331],[178,1345]]);P([[334,1352],[334,1360],[361,1360],[361,1352]]);
+P([[475,1328],[463,1339],[469,1339],[469,1347],[481,1347],[481,1339],[487,1339]],2.6,1);
+P([[517,1308],[512,1332]],4);P([[529,1308],[524,1332]],4);P([[508,1315],[534,1315]],4);P([[506,1325],[532,1325]],4);
+// C, and the two arrows
+g.lineCap='butt';g.lineWidth=5.5*K;g.beginPath();g.arc(X(167),Y(863),13*K,2.0,4.5);g.stroke();
+P([[410,899],[409,917],[427,921]],5.5);P([[500,842],[519,841],[518,858]],5.5);
+// Navi key line
+g.lineCap='round';g.lineWidth=9*K;g.beginPath();g.moveTo(X(280),Y(806));g.quadraticCurveTo(X(331),Y(816),X(381),Y(806));g.stroke();
+// wordmark, drawn by hand in a 177 x 27 box
+const L=(f)=>{g.beginPath();f();g.fill('evenodd')},m=(x,y)=>g.moveTo(X(243+x),Y(290+y)),l=(x,y)=>g.lineTo(X(243+x),Y(290+y)),poly=a=>{a.forEach((q,i)=>i?l(...q):m(...q));g.closePath()};
+L(()=>poly([[0,28],[0,0],[11,0],[28,18],[28,0],[37,0],[37,28],[27,28],[9,9.5],[9,28]]));
+L(()=>{g.roundRect(X(243+41),Y(290),43*K,28*K,8*K);g.roundRect(X(243+51),Y(296.5),23*K,15*K,3.5*K)});
+L(()=>poly([[89,0],[99,0],[99,28],[89,28]]));L(()=>poly([[99.500,14],[114,0],[127,0],[112,13.800],[128,28],[115,28]]));
+L(()=>poly([[131,0],[141,0],[141,28],[131,28]]));L(()=>poly([[143,28],[157,0],[168,0],[182,28],[171,28],[168,22],[156,22],[153,28]]));g.fillStyle='#000';L(()=>poly([[158.500,16.500],[162.300,8],[166,16.500]]));
+</script>
