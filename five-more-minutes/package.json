@@ -1,0 +1,17 @@
+{
+  "name": "five-more-minutes",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5217 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5217 --strictPort"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.6"
+  }
+}
