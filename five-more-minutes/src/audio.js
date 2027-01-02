@@ -45,6 +45,7 @@ export class Sound {
   }
   step(i) { if (!this.c) return; const t = this.t, f = 330 * 2 ** (P[[0, 3, 1, 4, 2, 5, 3, 1][i % 8]] / 12); if (this.depth > .3) { this.osc('sine', f, t, .18, .13, this.glass); this.osc('sine', f * 2.76, t, .05, .025, this.glass); this.hiss(t, .012, .05, this.glass, { f: 5200, q: 2 }); } }
   eat(n) { if (!this.c) return; const t = this.t; this.speaker(1560 + n * 70, t, .05, .035 * (1 - this.depth * .7)); this.speaker(2080 + n * 90, t + .055, .07, .035 * (1 - this.depth * .7)); const g = this.glass; for (let i = 0; i < 5; i++) { const f = 440 * 2 ** (P[(n + i * 2) % 12] / 12); this.osc('sine', f, t + i * .048, 1.3 - i * .1, .12, g); this.osc('sine', f * 2.76, t + i * .048, .5, .03, g); this.osc('sine', f * 5.4, t + i * .048, .2, .012, g); } this.osc('sine', 120, t, .35, .45, g, { to: 48 }); }
+  raise() { if (!this.c) return; const t = this.t; this.osc('sine', 48, t, .9, .9, this.glass, { to: 92, a: .05 }); this.hiss(t, .5, .22, this.glass, { f: 240, to: 1500, q: .8, a: .12 }); for (let i = 0; i < 7; i++) { this.osc('triangle', 130 * 2 ** (P[i % 12] / 12), t + i * .045, .4, .12, this.glass); this.hiss(t + i * .045, .02, .3, this.glass, { f: 900 + i * 160, q: 1.4 }); } }
   bump() { if (!this.c) return; const t = this.t; this.osc('sine', 110, t, .28, .95, this.glass, { to: 40 }); this.shards(8, .09); this.speaker(240, t, .09, .04 * (1 - this.depth * .7)); }
   shards(n = 10, g = .07) { if (!this.c) return; const t = this.t; for (let i = 0; i < n; i++) { const f = 1700 + Math.random() * 5200, a = t + Math.random() * .22; this.osc('sine', f, a, .10 + Math.random() * .35, g * (.3 + Math.random() * .7) * .95, this.glass); } this.hiss(t, .09, g * 1.6, this.glass, { type: 'highpass', f: 4200 }); }
   smash(n) { if (!this.c) return; const t = this.t; this.shards(Math.min(16, 5 + n), .085); this.osc('triangle', 196 * 2 ** (P[(this.sm = ((this.sm ?? 0) + 1) % 11)] / 12), t, .7, .26, this.glass); this.osc('sine', 95, t, .22, .8, this.glass, { to: 45 }); this.speaker(1900, t, .02, .03 * (1 - this.depth)); }
@@ -59,6 +60,11 @@ export class Sound {
   // refused: two short falling notes
   decline() { if (!this.c) return; const t = this.t; this.speaker(980, t, .09, .05); this.speaker(620, t + .11, .16, .05); }
   get shaking() { return this.ringing && !!this.buzzes?.some(([a, b]) => this.t > a && this.t < b); }
+  // Mom, the way a small loudspeaker in the hand gives her back
+  mom() {
+    if (!this.c || !MOM.buffer) return false; const c = this.c, s = c.createBufferSource(), F = (type, f, q, g = 0) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.gain.value = g; return b; }, sh = c.createWaveShaper(), g = c.createGain(), cv = new Float32Array(257); for (let i = 0; i < 257; i++) cv[i] = Math.tanh((i / 128 - 1) * 1.8); sh.curve = cv; g.gain.value = .8;
+    s.buffer = MOM.buffer; [F('highpass', 330, .8), F('peaking', 1900, .9, 5), sh, F('lowpass', 4200, .7), g, this.room].reduce((a, b) => a.connect(b), s); s.start(this.t); this.hiss(this.t, MOM.length, .012, this.room, { f: 2400, q: .5, a: .05 }); return true;
+  }
   // a parent heard through a tiny earpiece. syllables: [vowel, semitones, length]
   voice(syl, base) {
     if (!this.c) return 0; const c = this.c, V = { i: [300, 2300, 3000], I: [400, 1950, 2550], e: [560, 1800, 2500], a: [780, 1250, 2550], A: [680, 1100, 2500], o: [500, 880, 2450], u: [340, 900, 2250], '@': [500, 1450, 2450] }; let t = this.t + .12; const t0 = t;
@@ -69,6 +75,9 @@ export class Sound {
     amp.gain.setTargetAtTime(0, t, .03); src.start(t0); src.stop(t + .3); vib.stop(t + .3); return t - this.t;
   }
 }
+// her real line: when each part starts, in seconds
+export const MOM = { buffer: null, length: 4.65, dinner: .85, okay: 2.86 };
+export const loadMom = async p => { try { MOM.buffer = await new OfflineAudioContext(1, 1, RATE).decodeAudioData(await p); MOM.length = MOM.buffer.duration; } catch { /* the built-in voice speaks instead */ } };
 // "Dinner's ready! Come down now." / "Right. Now." as vowels and melody
 export const LINES = {
   Mom: { syl: [['I', 7, .15], ['@', 2, .16], ['e', 9, .2, 1], ['i', 4, .36], [0, 0, .28], ['A', 2, .16], ['a', 6, .24], [0, 0, .05], ['a', 3, .2], ['u', -2, .32]], base: 205 },

@@ -5,7 +5,7 @@ import { makePhone, parse, scratchTexture } from './phone.js';
 import { makeRoom, projector, SHOT, HERO } from './room.js';
 import { World, SZ } from './world.js';
 import { Post } from './post.js';
-import { Sound, LINES, tuneRooms } from './audio.js';
+import { Sound, LINES, MOM, loadMom, tuneRooms } from './audio.js';
 import { tip } from './tips.js';
 import { CODEC, SKY } from './glsl.js';
 import { HOURS, PHONE_CROP } from './hours.js';
@@ -37,16 +37,18 @@ const sun = new T.DirectionalLight(0xffffff, 1); sun.castShadow = true; sun.shad
 let phone, room, world, dome;
 const REST = { p: V(0, 24.5, 0), q: new T.Quaternion().setFromEuler(new T.Euler(-Math.PI / 2 + Math.PI / 10, 0, 0)).premultiply(new T.Quaternion().setFromAxisAngle(V(0, 1, 0), -Math.PI / 20)) };
 const held = { on: false, amt: 0, v: 0, rx: 0, ry: 0, tx: 0, ty: 0 };
-let dawn = 0, late = 2;   // starting over runs the evening backwards, from `late` to the afternoon
+const PICKUP = .6;   // a breath of line noise before anybody speaks
+let said = false, dawn = 0, late = 2;   // starting over runs the evening backwards, from `late` to the afternoon
 let hour = 0, hourT = 0, state = 'menu', game = null, round = 0, dive = 0, want = 0, since = 0, caller = 'Mom', auto = FILM, light = 1, lightOff = 1e9, quake = 0, now = 0, cy = Math.PI, flash = 0, dip = 0, started = false, hintT = 0;
 const mouse = { x: 0, y: 0, sx: 0, sy: 0 }, kick = { x: 0, y: 0, vx: 0, vy: 0 }, turnKeys = { t: -9, from: 0 }; let hover = null, touch = coarse; const shown = {};
-const ROUNDS = [() => new Snake(fx, { speed: 5, goal: FILM ? 4 : 8 }), () => new Bricks(fx), () => new Snake(fx, { speed: 6.2, maze: true, goal: 10 })];
+const ROUNDS = [() => new Snake(fx, { speed: 5, wallsAt: 2, goal: 4 }), () => new Bricks(fx), () => new Snake(fx, { speed: 6.2, maze: true, goal: 10 })];
 
 const fx = {
   step: () => sound.step((fx.n = (fx.n ?? 0) + 1)),
   eat: (x, y, n) => { sound.eat(n); world.wave(3.5 + x * 4, 11.5 + y * 4, 2.6); flash = Math.max(flash, .05); buzzPhone(18); },
   bump: (x, y) => { sound.bump(); quake = .5; world.wave(3.5 + x * 4, 11.5 + y * 4, 1.6, 50); buzzPhone(40); },
   shatter: (x, y, n) => { const a = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) a.push([x + i, y + j, 2], [x + i, y + j, 2]); world.burst(a, { power: 1.2 }); },
+  raise: px => { sound.raise(); quake = .7; for (const [x, y] of px) if ((x + y) % 2) world.wave(3.5 + x * 4, 11.5 + y * 4, 1.3, 40); buzzPhone(60); },
   wall: () => sound.tap(440), pad: () => sound.tap(660), miss: x => { sound.bump(); quake = .4; world.wave(x, 46, 1.8); },
   smash: (x, y, px, dx, dy) => { sound.smash(px.length); world.burst(px, { power: 1.1, dir: [dx * .9, dy * .9], drift: true }); world.wave(x, y, 1.1, 40); quake = Math.max(quake, .16); },
 };
@@ -64,8 +66,8 @@ function screen() {
     for (const [t, x, w, lit] of [['Decline', 1, 40, true], [caller === 'Dad' ? 'Coming!' : 'Answer', 43, 40, false]]) { lcd.rect(x, 26, w, 13, 1, 3); if (!lit) lcd.rect(x + 1, 27, w - 2, 11, 0); lcd.text(t, x + w / 2, 29, { align: .5, v: lit ? 0 : 1 }); }
     for (let a = 0; a < 4; a++) { lcd.rect(20 - a - 4, 41 + a, 1, 5 - a); lcd.rect(16 - a, 45, 1, 1); lcd.rect(60 - 3 + a, 41 + a, 7 - a * 2, 1); } }
   else if (state === 'sent') { if (caller === 'Dad') lcd.text('Nice try.', 42, 19, { ...mid, bold: 1 }); else { lcd.text('5 more', 42, 12, { ...mid, bold: 1 }); lcd.text('minutes!', 42, 25, { ...mid, bold: 1 }); } }
-  else if (state === 'talk') { lcd.text(caller, 42, 4, { ...mid, bold: 1 }); lcd.text('00:0' + Math.min(9, Math.floor(since)), 42, 15, mid); if (since > 1) { lcd.text(caller === 'Dad' ? 'Now.' : "Dinner's", 42, 28, { ...mid, bold: 1 }); if (caller === 'Mom') lcd.text('ready!', 42, 38, { ...mid, bold: 1 }); } }
-  else if (state === 'end') { lcd.text(HOURS[hour].clock, 82, 1, { align: 1 }); lcd.text('Pause saved', 42, 17, mid); lcd.text('Play', 42, 34, { ...mid, bold: 1 }); }
+  else if (state === 'talk') { lcd.text(caller, 42, 4, { ...mid, bold: 1 }); lcd.text('00:0' + Math.min(9, Math.floor(since)), 42, 15, mid); const say = caller === 'Dad' ? since > 1 && ['Now.'] : since > PICKUP + MOM.okay ? ['Five more', 'minutes.'] : since > PICKUP + MOM.dinner && ["Dinner's", 'ready!']; if (say) say.forEach((s, i) => lcd.text(s, 42, 27 + i * 10, { ...mid, bold: 1 })); }
+  else if (state === 'end') { lcd.text(HOURS[hour].clock, 82, 1, { align: 1 }); lcd.text('Pause saved', 42, 17, mid); lcd.text('Play again', 42, 34, { ...mid, bold: 1 }); }
 }
 function hint() { const [x, y] = game.body[0], d = game.dir, f = [[0, -1], [1, 0], [0, 1], [-1, 0]][d], s = [-f[1], f[0]], cx = 2 + x * 4 + 1 + f[0] * 5, cyy = 10 + y * 4 + 1 + f[1] * 5; if (now % .5 > .36) return; for (const k of [-1, 1]) for (let a = 0; a < 3; a++) for (const e of a ? [-1, 1] : [0]) { const o = (7 - a) * k; const X = cx + s[0] * o + f[0] * e * a, Y = cyy + s[1] * o + f[1] * e * a; if (X > 1 && X < 82 && Y > 9 && Y < 46) lcd.px(X, Y, 1, 0); } }
 
@@ -78,7 +80,7 @@ function spell() { const l = new LCD(), n = l.text(caller, 0, 0, { bold: 1 }) - 
 // her name hangs in front of the window, wherever the camera is
 function letterTo() { const c = U.camW.value; world.letterAt = [c.x, c.y + (game?.kind === 'bricks' ? 4.8 : 7.2), c.z - 34]; world.letterGlow = clamp((sound.late - 1.05) * 1.3, 0, .8); }
 function choose(yes) { if (state !== 'call' || since < .25) return; sound.stopRing(); navigator.vibrate?.(yes ? 25 : [25, 50, 25]); tip(null); since = 0; if (yes) talk(); else { state = 'sent'; sound.decline(); } }
-function talk() { state = 'talk'; since = 0; const L = LINES[caller]; setTimeout(() => sound.voice(L.syl, L.base), 650); }
+function talk() { state = 'talk'; since = 0; said = false; }
 function end() { state = 'end'; since = 0; game = null; lightOff = now + 3.5; sound.beep(740, .09); }
 function toHour(h) { hour = h; hourT = 0; }
 function lightUp() { light = 1; lightOff = 1e9; }
@@ -139,10 +141,11 @@ function frame(dt) {
   // story clock
   if (state === 'play') {
     if (since > 1.25 && !game.seen) { game.seen = true; want = 1; sound.dive(false); }
-    const entering = want && dive < .9; if (!entering) game.update(dt, auto);   // it waits for you to arrive if (since > 4 && hours[Math.min(2, round + 1)]?.ready) { const p = game.kind === 'snake' ? game.eaten / game.goal : clamp((game.total - game.left) / (game.total * (1 - game.goalLeft))); hourT += (clamp(Math.max(p, since / 75) * 1.15 - .12) - hourT) * (1 - Math.exp(-dt * .7)); }
-    if ((game.done && since > (FILM ? 6 : 16)) || since > (FILM ? (round ? 7.5 : 8.7) : 80)) ring();
+    const entering = want && dive < .9; if (!entering) game.update(game.seen || game.kind === 'bricks' ? dt : dt / 2, auto);   // it starts gently, then waits for you to arrive
+    if (since > 4 && hours[Math.min(2, round + 1)]?.ready) { const p = game.kind === 'snake' ? game.eaten / game.goal : clamp((game.total - game.left) / (game.total * (1 - game.goalLeft))); hourT += (clamp(Math.max(p, since / 75) * 1.15 - .12) - hourT) * (1 - Math.exp(-dt * .7)); }
+    if ((game.done && (game.kind === 'snake' ? game.time - game.born > .9 : since > (FILM ? 6 : 16))) || since > (FILM ? (round ? 7.5 : 8.7) : 80)) ring();
   } else if (state === 'omen') { game.update(dt * .25, true); if (since > 2.0) outside(); hourT = Math.min(1, hourT + dt); }
-  else if (state === 'call' && since > 30) choose(false); else if (state === 'sent' && since > 1.15) { if (caller === 'Dad') talk(); else { sound.beep(880, .05); round++; play(); hintT = 0; } } else if (state === 'talk' && since > (caller === 'Dad' || FILM ? 3.2 : 4)) end();
+  else if (state === 'call' && since > 30) choose(false); else if (state === 'sent' && since > 1.15) { if (caller === 'Dad') talk(); else { sound.beep(880, .05); round++; play(); hintT = 0; } } else if (state === 'talk') { if (!said && since > PICKUP) { said = true; const L = LINES[caller]; if (caller === 'Dad' || !sound.mom()) sound.voice(L.syl, L.base); } if (since > (caller === 'Dad' ? 3.2 : PICKUP + MOM.length + .5)) end(); }
   if (now > lightOff) light = 0; screen(); lcd.step(dt);
   // dive
   const sp = want ? (calm ? 1.6 : .46) : (state === 'call' ? 1.25 : .8); dive = clamp(dive + (want ? dt : -dt) * sp); const d = dive * dive * (3 - 2 * dive); const rise = smooth(.42, .84, d), sunk = (game?.kind === 'bricks' ? cam.aspect < 1 ? 32 : 18 : 9.5) * smooth(.22, .68, d); U.rise.value = rise; U.sunk.value = sunk; U.wallH.value = 4.5 + sunk; world.sink(sunk); phone.plate.position.z = -sunk * .375;
@@ -164,7 +167,9 @@ function frame(dt) {
   // camera: one continuous move. Distance shrinks geometrically, so the approach feels steady all the way through the glass.
   const s1 = .05, mk = 1 - Math.exp(-dt * 4); mouse.sx += (mouse.x - mouse.sx) * mk; mouse.sy += (mouse.y - mouse.sy) * mk; const tall = cam.aspect < .8, hf = calm ? 0 : 1;
   const hp = v1.copy(SHOT.pos), ht = v2.copy(HERO.aim); hp.x += (mouse.sx * 5 + Math.sin(now * .31) * .8) * hf; hp.y += (-mouse.sy * 3 + Math.sin(now * .23) * .6) * hf; frame.n = (frame.n ?? 0) + ((state === 'menu' ? 0 : 1) - (frame.n ?? 0)) * (1 - Math.exp(-dt * 2.2));
-  chase(); const cp = pose.p.clone().applyMatrix4(M), ct = pose.t.clone().applyMatrix4(M), tk = smooth(0, .42, d), F = ht.clone().lerp(ct, tk); const o0 = hp.clone().sub(ht), o1 = cp.clone().sub(ct), l0 = o0.length(), l1 = o1.length(), len = Math.exp(mix(Math.log(l0), Math.log(l1), d)); o0.normalize().lerp(o1.normalize(), smooth(.1, 1, d)).normalize(); cam.position.copy(F).addScaledVector(o0, len); const nrm = v3.set(e[4], e[5], e[6]).normalize(); cam.up.set(0, 1, 0).lerp(nrm, smooth(.3, .95, d)).normalize();
+  // closer while somebody is on the line, so the little screen can be read
+  frame.l = (frame.l ?? 0) + (((state === 'call' || state === 'talk') && !tall && !held.on ? 1 : 0) - (frame.l ?? 0)) * (1 - Math.exp(-dt * 2.6)); ht.lerp(phone.localToWorld(v3.set(0, 7, 0)), frame.l * .8);
+  chase(); const cp = pose.p.clone().applyMatrix4(M), ct = pose.t.clone().applyMatrix4(M), tk = smooth(0, .42, d), F = ht.clone().lerp(ct, tk); const o0 = hp.clone().sub(ht), o1 = cp.clone().sub(ct), l0 = o0.length() * (1 - .40 * frame.l), l1 = o1.length(), len = Math.exp(mix(Math.log(l0), Math.log(l1), d)); o0.normalize().lerp(o1.normalize(), smooth(.1, 1, d)).normalize(); cam.position.copy(F).addScaledVector(o0, len); const nrm = v3.set(e[4], e[5], e[6]).normalize(); cam.up.set(0, 1, 0).lerp(nrm, smooth(.3, .95, d)).normalize();
   const qk = quake * (calm ? .2 : 1) * len * .022; cam.position.x += (Math.random() - .5) * qk; cam.position.y += (Math.random() - .5) * qk; cam.lookAt(F); if (rise > .1 && game) cam.rotateZ((((Math.PI * 5 + [Math.PI, Math.PI / 2, 0, -Math.PI / 2][game.dir ?? 0] - cy) % (Math.PI * 2)) - Math.PI) * .07 * hf * (game.kind === 'snake' && state === 'play' ? 1 : 0));
   const f0 = Math.max(30, 2 * Math.atan(.185 / cam.aspect) * 57.3) * (state === 'menu' && FILM ? 1.1 - now * .05 : 1) * mix(1, .93, frame.n), f1 = tall ? 82 : 62; cam.fov = mix(f0, f1, smooth(.45, 1, d)) + quake * 2; cam.near = Math.max(.06, len * .03); cam.far = 9000; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); U.camW.value.copy(cam.position); g.worldToLocal(U.camW.value);
   const c = U.camW.value, inside = d > .4 && c.y < U.wallH.value + .35 && c.x > -4.4 && c.x < 88.4 && c.z > -3.4 && c.z < (game?.kind === 'bricks' ? 73 : 61); if (inside !== frame.in) { frame.in = inside; post.cut = 1; if (d > .4) flash = Math.max(flash, .10); } phone.body.visible = phone.plate.visible = phone.lens.visible = room.visible = !inside; for (const o of Object.values(phone.keys)) o.visible = !inside; U.inOn.value = inside ? 1 : 0; dome.visible = world.ceil.visible = world.motes.visible = inside; world.walls.visible = true; U.sunOut.value = 1;
@@ -191,6 +196,6 @@ async function boot() {
   dome = new T.Mesh(new T.SphereGeometry(3500, 32, 16), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: U, vertexShader: 'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}', fragmentShader: `precision highp float;varying vec3 d;${CODEC}${SKY}void main(){vec3 k=normalize(d);vec2 uv=vec2(atan(k.x,-k.z)*.15915494+.5,asin(k.y)*.31830989+.5);vec3 c=dec(textureLod(pano,uv,.5).rgb);if(skyMix>0.)c=mix(c,dec(textureLod(pano2,uv,.5).rgb),skyMix);gl_FragColor=vec4(c,2400.);}` })); dome.frustumCulled = false; dome.renderOrder = -1; scene.add(dome);
   resize(); frame(0); tuneRooms(); if (Q.has('hour')) { for (let i = 0; i < 3; i++) await loadHour(i); toHour(+Q.get('hour')); } for (const o of scene.children) o.traverse(x => x.visible = true); await r.compileAsync(scene, cam); await Promise.all(skies); warm();
   window.five = { frame, get state() { return state; }, get dive() { return dive; }, get game() { return game; }, get now() { return now; }, get round() { return round; }, set round(v) { round = v; }, set auto(v) { auto = v; }, press, begin, ring, choose, steer, zoom, world, cam, U, post, lcd, held, sound, loadHour, toHour, get scale() { return scale; }, info: r.info };
-  film.live = true; document.body.classList.add('live'); if (!Q.has('still')) requestAnimationFrame(t => { last = t; loop(t); }); setTimeout(() => loadHour(1, true).then(() => loadHour(2, true)), 1200);
+  film.live = true; document.body.classList.add('live'); if (!Q.has('still')) requestAnimationFrame(t => { last = t; loop(t); }); loadMom(file('./mom.mp3', 'arrayBuffer')); setTimeout(() => loadHour(1, true).then(() => loadHour(2, true)), 1200);
 }
 boot().catch(e => { console.error(e); document.body.classList.add('fail'); });

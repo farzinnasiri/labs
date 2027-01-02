@@ -7,4 +7,6 @@ These come from [Poly Haven](https://polyhaven.com/license), released under CC0.
 
 The ringtone is a phrase from *Gran Vals* by Francisco Tárrega, written in 1902 and out of copyright, played here by the browser. No Nokia recording is used.
 
+Mom's voice is a generated voice, made with OpenAI Sound. It is nobody's real voice.
+
 The phone, the exercise book, the posters, the games and every other sound were made for this. The phone is a tribute to the Nokia 3310. Nokia is a trademark of Nokia Corporation, which has nothing to do with this project.

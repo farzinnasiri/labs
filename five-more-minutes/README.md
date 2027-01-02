@@ -22,7 +22,7 @@ Everything inside is the same 84 × 48 picture you see on the little display. Sc
 
 `?film` plays a take of about 30 seconds with nobody at the controls and nothing on screen. Click once to restart it with sound.
 
-The phone was modelled from scratch in code. It and the bedroom are path traced in Blender at three times of day, and the pictures are projected back onto their own geometry. The world inside the display is drawn live. All the sound is synthesized in the browser. The ringtone and the props are credited in [CREDITS.md](CREDITS.md).
+The phone was modelled from scratch in code. It and the bedroom are path traced in Blender at three times of day, and the pictures are projected back onto their own geometry. The world inside the display is drawn live. The sound is synthesized in the browser, except Mom's voice when you answer her. The ringtone, the voice and the props are credited in [CREDITS.md](CREDITS.md).
 
 **Stack:** Three.js, WebGL 2, GLSL, Web Audio, Blender, Python, JavaScript, Vite.
 

@@ -4,16 +4,24 @@ export const CELL = 4, GX = 20, GY = 9, OX = 2, OY = 10;
 const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const rnd = n => Math.floor(Math.random() * n);
 
+const MAZE = [[4, 2, 5, 1], [11, 6, 5, 1], [15, 1, 3, 0], [4, 5, 3, 0]].flatMap(([x, y, n, d]) => Array.from({ length: n }, (_, i) => [x + (d ? i : 0), y + (d ? 0 : i)]));
+
 export class Snake {
   kind = 'snake';
-  constructor(fx, { maze = false, speed = 5.2, goal = 7 } = {}) {
-    this.fx = fx; this.speed = speed; this.goal = goal; this.eaten = 0; this.dir = 0; this.turns = []; this.t = 0; this.time = 0; this.grow = 3;
-    this.walls = new Set(); if (maze) for (const [x, y, n, d] of [[4, 2, 5, 1], [11, 6, 5, 1], [15, 1, 3, 0], [4, 5, 3, 0]]) for (let i = 0; i < n; i++) this.walls.add((x + (d ? i : 0)) + (y + (d ? 0 : i)) * GX);
-    this.body = []; for (let i = 0; i < 3; i++) this.body.push([9, Math.min(GY - 1, 6 + i)]); this.prev = this.body.map(c => [...c]); this.drop(true);
+  constructor(fx, { maze = false, wallsAt = 0, speed = 5.2, goal = 7 } = {}) {
+    this.wallsAt = wallsAt;
+    this.fx = fx; this.speed = speed; this.goal = goal; this.eaten = 0; this.dir = 0; this.turns = []; this.t = 0; this.time = 0; this.grow = 1;
+    this.walls = new Set(); if (maze) for (const [x, y] of MAZE) this.walls.add(x + y * GX);
+    this.body = [[9, 6], [9, 7], [9, 8], [10, 8], ...(maze ? [] : [[11, 8], [12, 8], [13, 8]])].filter(([x, y]) => this.free(x, y)); this.prev = this.body.map(c => [...c]); this.drop(true);
   }
   free(x, y) { return x >= 0 && y >= 0 && x < GX && y < GY && !this.walls.has(x + y * GX); }
   hit(x, y) { return this.body.findIndex(c => c[0] === x && c[1] === y); }
-  drop(first) { let x, y, n = 0; do { x = 1 + rnd(GX - 2); y = 1 + rnd(GY - 2); } while (n++ < 300 && (!this.free(x, y) || this.hit(x, y) >= 0)); this.food = first ? [9, 2] : [x, y]; this.born = this.time; }
+  drop(first) { let x, y, n = 0; do { x = 1 + rnd(GX - 2); y = 1 + rnd(GY - 2); } while (n++ < 300 && (!this.free(x, y) || this.hit(x, y) >= 0)); this.food = first ? [9, 1] : [x, y]; this.born = this.time; }
+  // walls come up part way through, never under the snake or right in front of it
+  raise() {
+    const [hx, hy] = this.body[0], [dx, dy] = DIR[this.dir], up = MAZE.filter(([x, y]) => this.hit(x, y) < 0 && !Array.from({ length: 5 }, (_, i) => i).some(i => Math.abs(hx + dx * i - x) + Math.abs(hy + dy * i - y) < 2));
+    for (const [x, y] of up) this.walls.add(x + y * GX); this.fx.raise(up);
+  }
   get heading() { return this.turns.length ? this.turns.at(-1) : this.dir; }
   turn(side) { if (this.turns.length < 3) this.turns.push((this.heading + (side > 0 ? 1 : 3)) % 4); }
   room(d) { let n = 0, [x, y] = this.body[0]; while (n < 20 && this.free(x += DIR[d][0], y += DIR[d][1]) && this.hit(x, y) < 0) n++; return n; }
@@ -38,7 +46,7 @@ export class Snake {
     this.prev = this.body.map(c => [...c]); this.body.unshift([x, y]);
     if (this.grow > 0) { this.grow--; this.prev.push([...this.prev.at(-1)]); } else this.body.pop();
     this.fx.step(x, y);
-    if (x === this.food[0] && y === this.food[1]) { this.eaten++; this.grow += 2; this.fx.eat(x, y, this.eaten); this.drop(); }
+    if (x === this.food[0] && y === this.food[1]) { this.eaten++; this.grow += 2; this.fx.eat(x, y, this.eaten); if (this.eaten === this.wallsAt) this.raise(); this.drop(); }
   }
   shed(from) { for (const c of this.body.splice(from)) this.fx.shatter(OX + c[0] * CELL + 1, OY + c[1] * CELL + 1, 3); this.prev.length = this.body.length; }
   get done() { return this.eaten >= this.goal; }
