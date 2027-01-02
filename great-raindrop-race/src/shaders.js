@@ -16,30 +16,38 @@ const vec2 C[4]=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));`;
 export const BEAD_V = `${PLACE}layout(location=0)in vec2 at;layout(location=1)in vec2 rk;out vec2 q;flat out vec2 rs;
 void main(){vec2 c=C[gl_VertexID]*1.45;q=c;rs=rk;gl_Position=rk.x>0.?place(at+c*rk.x):vec4(2.,2.,2.,1.);}`;
 export const BEAD_F = `in vec2 q;flat in vec2 rs;out vec4 o;
-void main(){float a=atan(q.y,q.x),k=rs.y*6.2832,w=(.04+.17*fract(rs.y*17.3))*smoothstep(.06,.5,rs.x),l=length(q);float c2=w*cos(2.*a+k),c3=w*.8*cos(3.*a+k*5.),c5=w*.3*cos(5.*a+k*11.);
+void main(){float a=atan(q.y,q.x),k=rs.y*6.2832,w=(.02+.10*fract(rs.y*17.3))*smoothstep(.06,.5,rs.x),l=length(q);float c2=w*cos(2.*a+k),c3=w*.8*cos(3.*a+k*5.),c5=w*.3*cos(5.*a+k*11.);
 float d=l/(1.+c2+c3+c5);if(d>=1.)discard;d=l/(1.+c2+c3*d+c5*d*d*d);if(d>=1.)discard;float h=rs.x*(.38+.20*fract(rs.y*7.7))*(1.-d*d)*(1.+.28*q.y)*1.06;h*=4.;o=vec4(h*h*h,0.,0.,1.);}`;
-export const DROP_V = `${PLACE}layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 r0;layout(location=3)in vec4 r1;layout(location=4)in vec4 r2;layout(location=5)in vec4 r3;
-out vec2 q;flat out vec4 R[4];flat out vec4 A,B;
-void main(){q=C[gl_VertexID]*a.w*1.08;R[0]=r0;R[1]=r1;R[2]=r2;R[3]=r3;A=a;B=b;gl_Position=place(a.xy+q);}`;
-// Under surface tension alone a drop that is not quite round has the height of a round one plus its harmonics, the nth fading inwards as r^n.
-export const DROP_F = `in vec2 q;flat in vec4 R[4];flat in vec4 A,B;out vec4 o;
-void main(){float l=length(q);vec2 z=l>1e-5?q/l:vec2(1.,0.),c=z;float e0=0.,t[7];
-for(int n=0;n<7;n++){int i=1+n*2,j=i+1;t[n]=c.x*R[i>>2][i&3]+c.y*R[j>>2][j&3];e0+=t[n];c=vec2(c.x*z.x-c.y*z.y,c.x*z.y+c.y*z.x);}
-float d=l/max(R[0].x+e0,.1);if(d>=1.)discard;float e=R[0].x+t[0]+t[1],w=d;for(int n=2;n<7;n++){e+=t[n]*w;w*=d;}d=l/max(e,.1);if(d>=1.)discard;
-float s=dot(q,B.xy)/A.w;              // it hangs: fuller towards where it is pulled
-float h=A.z*(1.-d*d)*(1.+.14*(1.-d*d))*(1.+B.z*s);h=max(h,0.)*4.;o=vec4(h*h*h,0.,0.,1.);}`;
-export const THREAD_V = `${PLACE}layout(location=0)in vec4 a;layout(location=1)in vec4 b;out vec2 q;flat out vec4 S;out float w;
-void main(){vec2 d=b.xy-a.xy;float l=max(length(d),1e-4);d/=l;vec2 n=vec2(-d.y,d.x);float m=max(a.z,b.z)*.5;vec2 c=C[gl_VertexID];q=vec2(c.x>0.?l+m:-m,c.y*m);S=vec4(l,a.z*.5,b.z*.5,0.);w=0.;gl_Position=place(a.xy+d*q.x+n*q.y);}`;
-export const THREAD_F = `in vec2 q;flat in vec4 S;out vec4 o;
-void main(){float t=clamp(q.x/S.x,0.,1.),r=mix(S.y,S.z,t);float d=length(vec2(q.x-t*S.x,q.y))/r;if(d>=1.)discard;float h=r*.40*(1.-d*d)*4.;o=vec4(0.,h*h*h,0.,1.);}`;
+// the liquid: every parcel a soft spot; where they add up to enough there is water. In G, a thinner spot for what it leaves behind
+const ON = `uniform vec4 glass;vec4 on(vec2 p){vec2 q=(p-glass.xy)*glass.zw-1.;return vec4(q,0.,1.);}const vec2 C[4]=vec2[4](vec2(-1,-1),vec2(1,-1),vec2(-1,1),vec2(1,1));`;
+export const SPOT_V = `${ON}layout(location=0)in vec4 a;out vec2 q;flat out float v;void main(){q=C[gl_VertexID];v=a.w;gl_Position=on(a.xy+q*a.z);}`;
+export const SPOT_F = `in vec2 q;flat in float v;out vec4 o;void main(){float d=1.-dot(q,q);if(d<=0.)discard;o=vec4(1.,clamp((v-6.)/30.,0.,1.),max(v,0.)*.01,1.)*d*d*d;}`;
+// what stays wet where water ran, all the way it came since the last picture, and the smear under a hand. Dries, and breaks up as it does
+export const FILM = `uniform sampler2D a,spots,press_;uniform vec4 glass;uniform float dt,time;uniform vec4 pad[10];uniform vec2 padr[10];uniform float press;uniform vec2 way;in vec2 u;out vec4 o;${NOISE}
+void main(){vec2 f=texture(a,u).rg;vec2 g=glass.xy+u*2./glass.zw;vec2 e_=1./vec2(textureSize(a,0));f.r=mix(f.r,.25*(texture(a,u+vec2(e_.x,0.)).r+texture(a,u-vec2(e_.x,0.)).r+texture(a,u+vec2(0.,e_.y)).r+texture(a,u-vec2(0.,e_.y)).r),.55);float s=0.,far=max(.4,48.*dt);for(int i=0;i<6;i++){float t=float(i)*far;vec2 p=u+vec2(0.,t*glass.w*.5);vec3 sp=texture(spots,p).rgb;if(sp.r<.28||(i>0&&sp.b*100.*dt<(t-.5*far)*sp.r))continue;vec2 pm=textureLod(press_,p,3.).rg;s=max(s,smoothstep(.45,1.15,texture(press_,p).r/(1.6*pm.r/max(pm.g,.04)+.08))*clamp(sp.g/sp.r,0.,1.));}f.r=max(f.r*exp(-dt*.5)-dt*(.45+.55*noise(g*vec2(.5,.35))),min(s,1.));f.r=max(f.r,0.);f.g*=exp(-dt*(.55+.5*noise(g*.7)));
+if(press>0.){float d=9.;for(int i=0;i<10;i++){vec2 e=pad[i].zw-pad[i].xy,w=g-pad[i].xy;float t=clamp(dot(w,e)/dot(e,e),0.,1.);d=min(d,length(w-e*t)-mix(padr[i].x,padr[i].y,t));}
+float in_=smoothstep(.3,-.5,d)*press;float l=length(way);vec2 c=l>1.?way/l:vec2(0.,1.);float k=dot(g,vec2(-c.y,c.x)),streak=smoothstep(.52,.86,noise(vec2(k*2.6,dot(g,c)*.05))*.6+.4*noise(vec2(k*6.5,dot(g,c)*.11+9.)));f.r*=1.-in_;f.g=mix(f.g,.25+.75*streak,in_*min(1.,l*.02+.1));}o=vec4(f,0.,1.);}`;
+// the outline pulls itself smooth: blurred and cut again, which is how a tense edge moves
+export const TENSE = `uniform sampler2D a;uniform vec2 way;uniform float first;in vec2 u;out vec4 o;void main(){float s=0.,n=0.;for(int i=-6;i<=6;i++){float w=exp(-float(i*i)/11.);float v=texture(a,u+way*float(i)).r;s+=w*(first>.5?smoothstep(.22,.345,v):v);n+=w;}o=vec4(s/n,0.,0.,1.);}`;
+export const MASK = `uniform sampler2D a;in vec2 u;out vec4 o;void main(){o=vec4(smoothstep(.34,.56,texture(a,u).r),0.,0.,1.);}`;
+// the surface of a body of water under its own tension: -curvature = pressure, and flat on top once it is wide enough for its weight to matter
+export const RELAX = `uniform sampler2D a,mask;uniform vec2 px;uniform float d2,first;in vec2 u;out vec4 o;void main(){float m=texture(mask,u).r;if(m<=0.){o=vec4(0.);return;}float s=first>.5?0.:texture(a,u+vec2(px.x,0.)).r+texture(a,u-vec2(px.x,0.)).r+texture(a,u+vec2(0.,px.y)).r+texture(a,u-vec2(0.,px.y)).r;o=vec4((s+d2)/(4.+d2/9.)*m,m,0.,1.);}`;
+// everything wet, as a height in mm, in the picture
+export const SURFACE = `uniform sampler2D beads,spots,press_,film;uniform vec4 view,glass;uniform vec2 dim;uniform float time;in vec2 u;out vec4 o;${NOISE}
+vec2 cubic(sampler2D t,vec2 p,float lod){vec2 dim=dim/exp2(lod);vec2 q=p*dim-.5,f=fract(q);q-=f;vec2 f2=f*f,f3=f2*f,w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w3=f3/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3,h0=(q-.5+w1/g0)/dim,h1=(q+1.5+w3/g1)/dim;
+return (textureLod(t,h0,lod).rg*g0.x+textureLod(t,vec2(h1.x,h0.y),lod).rg*g1.x)*g0.y+(textureLod(t,vec2(h0.x,h1.y),lod).rg*g0.x+textureLod(t,h1,lod).rg*g1.x)*g1.y;}
+void main(){vec2 g=view.xy+vec2(u.x,1.-u.y)*2./view.zw,p=(g-glass.xy)*glass.zw*.5;vec2 s=cubic(spots,p,0.),f=cubic(film,p,0.);float h=0.;
+if(s.x>.28){float q=max(cubic(press_,p,0.).r,0.);vec2 m=cubic(press_,p,3.);float top=1.6*m.r/max(m.g,.04)+.02;h=.60*q/sqrt(q+.34*top);h*=smoothstep(.30,.42,s.x);}
+float ch=noise(g*vec2(.35,.42)+7.);float t=.24*smoothstep(.02+.42*ch*ch,1.1,f.r)*(1.-smoothstep(.28,.42,s.x));
+float b=texture(beads,u).r;h=pow(h*h*h+t*t*t+b/64.,1./3.);o=vec4(h,f.g,f.r,1.);}`;
 
 // ---- what the eye gets
 export const GLASS = `
-uniform sampler2D field,soft,sharp,mist,mean;uniform vec4 view;uniform vec2 px,size,eye,turn;uniform float dist,time,bend,focus,expose,shade,fog,grime,lampx,speed;uniform vec4 mark[2];uniform vec3 frame;uniform float zoom;
+uniform sampler2D field,soft,sharp,hand;uniform vec4 hat,hturn;uniform float lift;uniform vec4 view;uniform vec2 px,size,eye,turn;uniform float dist,time,bend,focus,expose,shade,fog,grime,lampx,speed;uniform vec3 frame;uniform float zoom;
 in vec2 u;out vec4 o;${NOISE}
 #define F (vec2(.84375,1.5)*zoom)
 const float N=1.333;
-float height(vec2 p){vec2 h=texture(field,p).rg;return pow(max(h.x+h.y,0.),1./3.)*.25;}
+float height(vec2 p){return texture(field,p).r;}
 // the street in any direction, also where the picture ends
 vec3 street(vec2 d,float lod,float crisp){
   vec2 p=.5+d*F,c=clamp(p,vec2(.012),vec2(.988)),e=abs(p-c);float out_=max(e.x*.9,e.y*1.3);
@@ -50,6 +58,9 @@ vec3 street(vec2 d,float lod,float crisp){
   // the lamps over the road, above what the camera sees
   for(int i=0;i<2;i++){float x=(float(i)*1.5-lampx)*1.1;vec2 q=(d-vec2(x,-.66-.1*float(i)))*vec2(1.,1.5);float r=.035+.02*lod;a+=vec3(3.,1.9,.95)*6.*(.0012/(r*r))*exp(-dot(q,q)/(r*r));}
   return a*shade;}
+// a palm against the window, lit by the street behind us and a little by the car
+vec4 palm(vec2 g,float soft_){if(lift>=.999)return vec4(0.);vec2 q=g-hat.xy,p=hat.zw+vec2(dot(q,hturn.xy),dot(q,hturn.zw));if(p.x<0.||p.x>1.||p.y<0.)return vec4(0.);p.y=min(p.y,.995);vec4 c=textureLod(hand,p,lift*5.5+soft_);float a=c.a*(1.-smoothstep(.55,1.,lift));
+vec3 k=pow(c.rgb/max(c.a,.02),vec3(2.2));vec2 b=(g-eye)/dist*F*.6+.5;vec3 around=textureLod(soft,vec2(clamp(b.x,.08,.92),.55),7.).rgb*shade;around/=1.+1.6*max(around.r,max(around.g,around.b));vec3 L=vec3(.120,.115,.118)+around*1.05;return vec4(k*L*(1.15-.6*lift),a);}
 void main(){
   vec2 s=vec2(u.x,1.-u.y),g=view.xy+s*2./view.zw;vec2 d=(g-eye)/dist+turn;
   vec2 bg=d*F+.5;float wl=0.;
@@ -68,20 +79,23 @@ void main(){
   float dirt=fbm(g*.33)*.6+.6*pow(fbm(g*1.7+9.),2.);float streak=noise(vec2(g.x*1.3+noise(g*.2)*2.,g.y*.045));float speck=smoothstep(.80,.96,noise(g*5.3))*noise(g*.9);
   vec3 wide=textureLod(soft,vec2(bg.x,1.-bg.y),4.).rgb*shade,near_=textureLod(soft,vec2(bg.x,1.-bg.y),2.5).rgb*shade;
   float veil=grime*(.020+.055*dirt*streak+.10*speck);col=col*(1.-veil*1.3)+(wide*.8+near_*.7)*veil;
+  float smear=texture(field,u).g;col=mix(col,near_*.96+wide*.10,smear*.42);
+  vec4 hnd=palm(g,0.);col=mix(col,hnd.rgb,hnd.a);
   
   if(cover>0.){
-    vec3 n=normalize(vec3(-G*bend,1.)),v=normalize(vec3(d/N,1.));float ci=dot(n,v);vec3 r=refract(v,-n,N);vec3 w;
-    if(dot(r,r)<.5){vec3 q=reflect(v,-n);w=vec3(.004,.006,.010)*shade+.10*textureLod(soft,vec2(.5+.2*q.x,.5),6.).rgb*shade;}
-    else{vec2 q=r.xy/max(r.z,.12);vec2 fx=dFdx(q),fy=dFdy(q);float foot=max(length(fx*F*vec2(960,540)),length(fy*F*vec2(960,540)));float lod=clamp(log2(max(foot,1e-3))-.35,0.,7.);
-      float crisp=smoothstep(.05,.30,bendy*.5);w=street(q,lod,crisp);float co=max(-dot(r,-n),0.);float fr=.02+.98*pow(1.-co,5.);w*=1.-fr;w+=fr*vec3(.010,.015,.026)*shade;}
-    w*=.97;col=mix(col,w,cover);}
+    vec3 n=normalize(vec3(-G*bend,1.)),v=normalize(vec3(d/N,1.));float ci=dot(n,v);vec3 w;
+    // near the rim the light cannot get out straight and comes round from inside instead; the one goes over into the other
+    float k2=max(1.-N*N*(1.-ci*ci),0.),co=sqrt(k2),fr=.02+.98*pow(1.-co,4.);vec3 dir=normalize(vec3(N*v.xy-(N*ci-co)*n.xy,max(N*v.z-(N*ci-co)*n.z,.25)));vec2 q=dir.xy/dir.z;q*=min(1.,1.5/max(length(q),1e-3));
+    float foot=bendy*.34*length(mm)*(1.+2.*fr)*length(F*vec2(960,540))*.7;float lod=clamp(log2(max(foot,1e-3))+.15,1.,5.5);
+    w=street(q,lod,.85);vec3 in2=street(vec2(-q.x,q.y*.6)*.8,4.,.4)+vec3(.006,.009,.016)*shade;w=mix(w,in2*.62,fr)+in2*.05;
+    vec4 hq=palm(g+q*4.5,1.5);w=mix(w,hq.rgb*1.15,hq.a);
+    float glow=max(w.r,max(w.g,w.b));w*=1.+.45*smoothstep(.5,2.,glow);
+    col=mix(col,w*.98,cover);}
   // breath and cold on the inside, in front of the water
-  float ed=min(in_,g.x-view.x+1./view.z+6.);float M=fog*(smoothstep(13.,0.,in_+5.*fbm(g*.16)-1.)*.55+.05*fbm(g*.07+2.));vec4 ms=texture(mist,vec2(g.x/size.x+.5,g.y/size.y));M=clamp(M*(1.-ms.g)+ms.r*(.80+.25*fbm(g*.22)),0.,.94);
-  if(M>.002){float fine=.88+.24*noise(g*9.);vec3 m=(textureLod(soft,vec2(bg.x,1.-bg.y),3.6).rgb*.58+textureLod(soft,vec2(bg.x,1.-bg.y),5.6).rgb*.42)*shade*fine*.92+vec3(.0035,.0045,.006)+ms.r*fine*vec3(.030,.038,.052)*(.35+.65*shade);col=mix(col,m,M);}
+  float ed=min(in_,g.x-view.x+1./view.z+6.);float M=fog*(smoothstep(13.,0.,in_+5.*fbm(g*.16)-1.)*.55+.05*fbm(g*.07+2.));M=clamp(M,0.,.94);
+  if(M>.002){float fine=.88+.24*noise(g*9.);vec3 m=(textureLod(soft,vec2(bg.x,1.-bg.y),3.6).rgb*.58+textureLod(soft,vec2(bg.x,1.-bg.y),5.6).rgb*.42)*shade*fine*.92+vec3(.0035,.0045,.006);col=mix(col,m,M);}
   // the faintest trace of the inside of the car on the glass
   vec2 ir=s-vec2(.68,.42)+eye*.004;float seat=smoothstep(.30,.0,length(ir*vec2(1.1,1.)))*.6+smoothstep(.02,.0,abs(ir.y+.28+.1*ir.x))*.35*smoothstep(.5,.1,abs(ir.x));col+=vec3(.0024,.0021,.0019)*seat;
-  // which one is yours
-  for(int m=0;m<2;m++){vec2 q=g-mark[m].xy;float r=mark[m].z,z=length(q);vec3 tint=m==0?vec3(1.,.93,.80):vec3(.72,.86,1.);float ring=exp(-pow((z-r*1.35)/(.42*r),2.));col+=mark[m].w*tint*(ring*.042+.045*exp(-z*z/(r*r*1.4)))+col*mark[m].w*.9*exp(-z*z/(r*r*1.3));}
   // the rubber, and the door under it
   if(in_<.9){float w=-in_;vec3 glow=(textureLod(soft,vec2(bg.x,.62),5.).rgb*.55+textureLod(soft,vec2(bg.x,.25),4.).rgb*.45)*shade;float gr=noise(g*vec2(7.,16.))*.5+noise(g*23.)*.5;
     float lip=exp(-pow((w-1.5)/.9,2.)),lip2=exp(-pow((w-5.2)/.55,2.)),groove=smoothstep(3.1,3.9,w)*(1.-smoothstep(4.1,5.,w));

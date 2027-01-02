@@ -86,7 +86,7 @@ def book(n,y0,w,d,z0,h,m,dx=0,rot=0,cov=False):
     c=RZ@Vector((dx,y0+d/2,0));r=YAW+rot
     o=box(n+'p',(c.x,c.y,z0+h/2),(w-.06,d-.06,h-.03),pages,.01,r)
     for z in(z0+.012,z0+h-.012):box(n+'c',(c.x,c.y,z),(w,d,.024),m,.008,r,uv=(lambda v,N:((v.x/w+.5)*.5,v.y/d+.5)) if cov else None)
-    
+
 book('paperback',.42,1.9,1.5,0,.165,blue,-.10,.03);book('exercise',.315,2.05,2.5,.165,.072,cover,.05,0,True)
 # props
 def load(id,scale,loc,rot=0,only=None,tilt=(0,0)):
