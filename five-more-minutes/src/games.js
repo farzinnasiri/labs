@@ -15,15 +15,18 @@ export class Snake {
   hit(x, y) { return this.body.findIndex(c => c[0] === x && c[1] === y); }
   drop(first) { let x, y, n = 0; do { x = 1 + rnd(GX - 2); y = 1 + rnd(GY - 2); } while (n++ < 300 && (!this.free(x, y) || this.hit(x, y) >= 0)); this.food = first ? [9, 2] : [x, y]; this.born = this.time; }
   get heading() { return this.turns.length ? this.turns.at(-1) : this.dir; }
-  turn(side) { if (this.turns.length < 2) this.turns.push((this.heading + (side > 0 ? 1 : 3)) % 4); }
-  aim(d) { const h = this.heading; if (d !== h && (d + 2) % 4 !== h && this.turns.length < 2) this.turns.push(d); }
+  turn(side) { if (this.turns.length < 3) this.turns.push((this.heading + (side > 0 ? 1 : 3)) % 4); }
+  room(d) { let n = 0, [x, y] = this.body[0]; while (n < 20 && this.free(x += DIR[d][0], y += DIR[d][1]) && this.hit(x, y) < 0) n++; return n; }
+  about() { if (this.turns.length > 1) return; const h = this.heading, s = this.room((h + 1) % 4) >= this.room((h + 3) % 4) ? 1 : -1; this.turn(s); this.turn(s); }   // straight back the way you came, on the roomier side
+  aim(d) { const h = this.heading; if (d !== h && (d + 2) % 4 !== h && this.turns.length < 3) this.turns.push(d); }
   // simple pilot for the film and for the idle demo
   pilot() {
     const [hx, hy] = this.body[0], score = d => { const x = hx + DIR[d][0], y = hy + DIR[d][1]; if (!this.free(x, y)) return -1e3; const b = this.hit(x, y); if (b > 0 && b < this.body.length - 1) return -500; let room = 0; for (const [a, c] of DIR) if (this.free(x + a, y + c) && this.hit(x + a, y + c) < 0) room++; return room * .4 - Math.abs(x - this.food[0]) - Math.abs(y - this.food[1]) + (d === this.dir ? .3 : 0); };
     const best = [this.dir, (this.dir + 1) % 4, (this.dir + 3) % 4].map(d => [score(d), d]).sort((a, b) => b[0] - a[0])[0][1]; if (best !== this.dir) this.turns = [best];
   }
   update(dt, auto) {
-    this.time += dt; this.t += dt * this.speed; if (this.t < 1) return; this.t %= 1;
+    // it starts gently, and a waiting turn hurries to the next corner
+    this.time += dt; this.t += dt * this.speed * Math.min(1, .62 + this.time * .06) * (this.turns.length && !auto ? 2 : 1); if (this.t < 1) return; this.t %= 1;
     if (auto) this.pilot(); if (this.turns.length) this.dir = this.turns.shift();
     let [x, y] = this.body[0], d = this.dir;
     if (!this.free(x + DIR[d][0], y + DIR[d][1])) { // bump: turn to whichever side has more room, lose one pixel block

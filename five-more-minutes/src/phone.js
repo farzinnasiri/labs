@@ -19,13 +19,13 @@ export function parse(buf) { // [u32 header length][json][geometry]
 export function makePhone(geo, tex, U) {
   const root = new T.Group(), keys = {};
   const mat = isKey => {
-    const m = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: .4, metalness: 0 });
+    const m = new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: .4, metalness: 0, clearcoat: isKey ? .3 : .16, clearcoatRoughness: isKey ? .25 : .14 }); m.userData.hot = { value: new T.Vector3() };
     m.defines.ISKEY = isKey ? 1 : 0;
     m.onBeforeCompile = s => {
-      Object.assign(s.uniforms, { nT: { value: tex.n }, mT: { value: tex.m }, scrT: { value: tex.scratch }, sunRoom: U.sunRoom, lampOn: U.lampOn, back: U.back, press: { value: 0 }, lift: U.lift, deskC: U.deskC });
+      Object.assign(s.uniforms, { nT: { value: tex.n }, mT: { value: tex.m }, scrT: { value: tex.scratch }, sunRoom: U.sunRoom, lampOn: U.lampOn, back: U.back, lift: U.lift, sunC: U.sunC, deskC: U.deskC, hot: m.userData.hot, bakeT: U.bakeT, bakeT2: U.bakeT2, bakeM: U.bakeM, bakeW: U.bakeW, bakeE: U.bakeE, bakeC: U.bakeC, mixT: U.mixT, });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;varying vec3 vR;varying vec3 vNL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;vNL=normal;vR=(modelMatrix*vec4(position,1.)).xyz;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec3 vL;varying vec3 vR;varying vec3 vNL;uniform sampler2D nT,mT,scrT;uniform float back,lift;uniform vec3 deskC;uniform mat3 normalMatrix;${NOISE}${GOBO}
+varying vec3 vL;varying vec3 vR;varying vec3 vNL;uniform sampler2D nT,mT,scrT,bakeT,bakeT2;uniform float back,lift,bakeW,mixT;uniform vec3 deskC,hot,bakeE,sunC;uniform mat4 bakeM;uniform vec4 bakeC;uniform mat3 normalMatrix;${CODEC}${NOISE}${GOBO}
 float cav,ringM,keyM,inkM,gold,front;`)
         .replace('#include <map_fragment>', `
  vec2 uv=vec2(vL.x/51.2+.5,vL.y/115.2+.5);front=smoothstep(.12,.3,vNL.z);vec4 nx=texture2D(nT,uv);vec4 mk=texture2D(mT,uv);cav=mix(1.,nx.b,front);ringM=mk.r*front;keyM=mk.g*front;inkM=mk.b*front;gold=0.;
@@ -47,31 +47,39 @@ float cav,ringM,keyM,inkM,gold,front;`)
  diffuseColor.rgb=col;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=ro;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=max(gold,ringM*.25*(ISKEY==1?0.:1.));')
         .replace('#include <normal_fragment_maps>', `{vec2 q=nx.rg*2.-1.;vec3 no=vec3(q,sqrt(max(.02,1.-dot(q,q))));vec3 nl=normalize(mix(normalize(vNL),no,front));
- float fw=fwidth(vL.x)+fwidth(vL.y);float k=.055*(1.-smoothstep(.1,.45,fw))*(ISKEY==1?.35:1.);vec2 gp=vL.xy*vec2(6.5)+vL.z*5.;nl.xy+=k*(vec2(vn(gp),vn(gp+37.))-.5)*2.;normal=normalize(normalMatrix*normalize(nl));}`)
+ float fw=fwidth(vL.x)+fwidth(vL.y);float k=.030*(1.-smoothstep(.06,.3,fw))*(ISKEY==1?.35:1.);vec2 gp=vL.xy*vec2(6.5)+vL.z*5.;nl.xy+=k*(vec2(vn(gp),vn(gp+37.))-.5)*2.;normal=normalize(normalMatrix*normalize(nl));}`)
         .replace('#include <lights_fragment_begin>', T.ShaderChunk.lights_fragment_begin.replace('getDirectionalLightInfo( directionalLight, directLight );', 'getDirectionalLightInfo( directionalLight, directLight );directLight.color*=gobo(vR)*mix(.35,1.,cav);'))
         .replace('#include <aomap_fragment>', `{float ao=mix(.12,1.,cav);float under=mix(smoothstep(-2.,26.,vR.y),1.,lift);ao*=mix(.45,1.,under);reflectedLight.indirectDiffuse*=ao;reflectedLight.indirectSpecular*=mix(.25,1.,cav)*mix(.6,1.,under);
- reflectedLight.indirectDiffuse+=diffuseColor.rgb*deskC*max(0.,-inverseTransformDirection(normal,viewMatrix).y)*.28;}`)
-        .replace('#include <emissivemap_fragment>', `if(ISKEY==1)totalEmissiveRadiance+=vec3(.30,.62,.08)*back*.085*(1.-inkM*.93)*(.55+.45*cav);else totalEmissiveRadiance+=vec3(.30,.62,.08)*back*.05*(1.-cav)*step(vL.y,-4.);`)
-        .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.a=vViewPosition.z;');
+ reflectedLight.indirectDiffuse+=diffuseColor.rgb*deskC*max(0.,-inverseTransformDirection(normal,viewMatrix).y)*.28;
+ // in the hand it also catches the light coming back off the bedroom walls
+ {vec3 wn=inverseTransformDirection(normal,viewMatrix);float fl=lift*dot(sunC,vec3(.3,.5,.2))*(.5+.5*dot(wn,normalize(vec3(-.5,.35,.8))));reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.84,.95,1.16)*fl*.066;vec3 h=normalize(normalize(vec3(-.55,.75,.5))+normalize(cameraPosition-vR));reflectedLight.indirectSpecular+=vec3(.9,.97,1.1)*fl*.013*pow(max(0.,dot(wn,h)),9.);}}`)
+        .replace('#include <emissivemap_fragment>', `if(ISKEY==1)totalEmissiveRadiance+=hot*(1.-inkM*.9)*(.35+.65*cav);if(ISKEY==1)totalEmissiveRadiance+=vec3(.30,.62,.08)*back*.085*(1.-inkM*.93)*(.55+.45*cav);else totalEmissiveRadiance+=vec3(.30,.62,.08)*back*.05*(1.-cav)*step(vL.y,-4.);`)
+        .replace('#include <opaque_fragment>', `if(bakeW>0.){float nv=dot(normalize(vNL),normalize(bakeE-vL));vec4 b=bakeM*vec4(vL-normalize(vNL)*.45*pow(1.-clamp(nv,0.,1.),2.),1.);vec2 q=(b.xy/b.w*.5+.5-bakeC.xy)/bakeC.zw;float w=bakeW*smoothstep(.02,.14,nv);if(q.x>0.&&q.y>0.&&q.x<1.&&q.y<1.&&w>0.){vec3 k=dec(texture2D(bakeT,q).rgb);if(mixT>0.)k=mix(k,dec(texture2D(bakeT2,q).rgb),mixT);outgoingLight=mix(outgoingLight,k+totalEmissiveRadiance,w);}}
+#include <opaque_fragment>
+gl_FragColor.a=vViewPosition.z;`);
     };
     m.customProgramCacheKey = () => 'phone' + isKey; return m;
   };
-  const bodyM = mat(false), keyM = mat(true);
-  for (const [n, g] of Object.entries(geo)) { const o = new T.Mesh(g, n === 'body' ? bodyM : keyM); o.castShadow = o.receiveShadow = true; root.add(o); if (n !== 'body') { keys[n] = o; o.userData = { name: n, down: 0, v: 0, held: 0, c: g.userData.c }; } else root.body = o; }
+  const bodyM = mat(false), keyM = mat(true), own = { navi: mat(true), c: mat(true) };
+  for (const [n, g] of Object.entries(geo)) { const o = new T.Mesh(g, n === 'body' ? bodyM : own[n] || keyM); o.castShadow = o.receiveShadow = true; root.add(o); if (n !== 'body') { keys[n] = o; o.userData = { name: n, down: 0, v: 0, held: 0, c: g.userData.c, hot: own[n]?.userData.hot.value }; } else root.body = o; }
 
   // the clear window: same surface as the body, reflection only
   const lens = new T.Mesh(geo.body, new T.ShaderMaterial({
     uniforms: { ...U, scrT: { value: tex.scratch }, fade: { value: 1 } }, transparent: true, depthWrite: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor,
     vertexShader: 'varying vec3 vL,vR,vNL;void main(){vL=position;vNL=normal;vec4 w=modelMatrix*vec4(position,1.);vR=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',
-    fragmentShader: `precision highp float;varying vec3 vL,vR,vNL;uniform sampler2D scrT;uniform float fade;uniform vec3 sunC;uniform mat4 modelMatrix;${CODEC}${NOISE}${SKY}${GOBO}
+    fragmentShader: `precision highp float;varying vec3 vL,vR,vNL;uniform sampler2D scrT;uniform float fade,sunk,bakeW,mixT;uniform vec3 sunC,deskC;uniform sampler2D bakeT,bakeT2;uniform mat4 bakeM;uniform vec4 bakeC;uniform mat4 modelMatrix;${CODEC}${NOISE}${SKY}${GOBO}
 void main(){if(vNL.z<.5)discard;${inWin}if(!win)discard;vec3 nl=normalize(vec3(vNL.xy*.55,1.));mat3 M=mat3(normalize(vec3(modelMatrix[0])),normalize(vec3(modelMatrix[1])),normalize(vec3(modelMatrix[2])));
  vec3 n=normalize(M*nl),v=normalize(vR-cameraPosition),r=reflect(v,n);float f=.04+.96*pow(1.-max(0.,-dot(v,n)),5.);
  vec2 uv=vec2(atan(r.x,-r.z)*.15915494+.5,asin(clamp(r.y,-1.,1.))*.31830989+.5);vec3 c=min(dec(textureLod(pano,uv,1.5).rgb),vec3(5.))*f;
  float s=texture2D(scrT,vL.xy/23.).r+.5*texture2D(scrT,vL.yx/41.+.3).g;float smudge=smoothstep(.45,.85,vn(vL.xy*.32+4.))*.5+.3*vn(vL.xy*1.7);float g=gobo(vR);
  vec3 h=normalize(sunRoom-v);c+=sunC*g*(pow(max(0.,dot(n,h)),60.)*.10*smudge+s*.018+smudge*.0035);c+=dec(textureLod(pano,uv,6.).rgb)*(s*.05+smudge*.012);
- float e=min(wx-abs(vL.x),min(wy,1.-wy)*24.);c+=vec3(.02)*smoothstep(.35,.0,e);gl_FragColor=vec4(c*fade,(f+.05*smudge*.3)*fade);}` }));
+ // at rest, the sheen on the glass comes from the path-traced phone
+ if(bakeW>0.){vec4 b=bakeM*vec4(vL,1.);vec2 q=(b.xy/b.w*.5+.5-bakeC.xy)/bakeC.zw;vec3 k=dec(texture2D(bakeT,q).rgb);if(mixT>0.)k=mix(k,dec(texture2D(bakeT2,q).rgb),mixT);c=mix(c,c*.5+max(k-vec3(.010,.012,.022),0.)*.85,bakeW);}
+ // the border printed on the back of the window, which is what really frames the display
+ vec2 hs=vec2(wx-.80,11.25),pc=abs(vec2(vL.x,vL.y-15.0))-hs+1.5;float bd=length(max(pc,0.))+min(max(pc.x,pc.y),0.)-1.5,aw=max(fwidth(bd),1e-3);float bo=smoothstep(-aw*.7,aw*.7,bd)*(1.-smoothstep(1.,7.,sunk));
+ float e=min(wx-abs(vL.x),min(wy,1.-wy)*24.);c+=vec3(.02)*smoothstep(.35,.0,e);c+=bo*(vec3(.0045,.0055,.0095)+deskC*.006);gl_FragColor=vec4(c*fade,max((f+.05*smudge*.3),bo)*fade);}` }));
   // dark plate the display is mounted in
-  const plate = new T.Mesh(new T.PlaneGeometry(37, 26).translate(0, LCD_CY, 6.9), new T.ShaderMaterial({ vertexShader: 'varying float z;void main(){vec4 v=modelViewMatrix*vec4(position,1.);z=-v.z;gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float z;void main(){gl_FragColor=vec4(.006,.007,.010,z);}' })); root.add(plate); root.plate = plate;
+  const plate = new T.Mesh(new T.PlaneGeometry(38, 30).translate(0, LCD_CY, 5.4), new T.ShaderMaterial({ vertexShader: 'varying float z;void main(){vec4 v=modelViewMatrix*vec4(position,1.);z=-v.z;gl_Position=projectionMatrix*v;}', fragmentShader: 'varying float z;void main(){gl_FragColor=vec4(.006,.007,.010,z);}' })); root.add(plate); root.plate = plate;
   lens.renderOrder = 5; root.add(lens); root.lens = lens; root.keys = keys;
   return root;
 }

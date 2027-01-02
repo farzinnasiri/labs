@@ -1,0 +1,35 @@
+<!doctype html><meta charset="utf-8"><body style="margin:0;background:#000"><canvas id=c width=4096 height=2048 style="display:block"></canvas><script>
+// The exercise book. Left: colour. Right: height in red, wear in green (bare card), gloss loss in blue.
+const g=c.getContext('2d');let r=7;const R=()=>(r=(r*16807)%2147483647)/2147483647,N=2048,H=f=>{g.save();g.translate(N,0);f();g.restore()};
+g.beginPath();g.rect(0,0,N,N);g.save();g.clip();
+g.fillStyle='#a02a24';g.fillRect(0,0,N,N);
+for(let i=0;i<90;i++){const x=R()*N,y=R()*N,q=g.createRadialGradient(x,y,0,x,y,120+R()*420);q.addColorStop(0,R()<.5?'rgba(60,6,4,.10)':'rgba(230,120,90,.07)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,N,N)}
+for(let i=0;i<60000;i++){g.fillStyle=`rgba(${R()<.5?'255,200,180':'30,0,0'},${R()*.10})`;g.fillRect(R()*N,R()*N,1+R()*3,1+R()*2)}
+for(let i=0;i<900;i++){const x=R()*N,y=R()*N,a=R()*6.3,l=6+R()*22;g.strokeStyle=`rgba(${R()<.6?'255,215,195':'60,0,0'},${.05+R()*.16})`;g.lineWidth=.8+R();g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+Math.cos(a)*l,y+Math.sin(a)*l,x+Math.cos(a+.6)*l*1.7,y+Math.sin(a+.6)*l*1.7);g.stroke()}
+g.fillStyle='#5d1512';g.fillRect(0,0,112,N);for(let i=0;i<9000;i++){g.fillStyle=`rgba(${R()<.5?'255,190,170':'0,0,0'},${R()*.14})`;g.fillRect(R()*112,R()*N,1+R()*6,1)}
+// label, slightly crooked and not very clean
+g.save();g.translate(1100,830);g.rotate(-.012);g.translate(-1100,-830);g.shadowColor='rgba(0,0,0,.35)';g.shadowBlur=5;g.shadowOffsetY=2;g.fillStyle='#e9dfc4';g.beginPath();g.roundRect(500,500,1200,660,30);g.fill();g.shadowColor='transparent';g.save();g.clip();
+for(let i=0;i<9000;i++){g.fillStyle=`rgba(${R()<.5?'120,90,40':'255,255,255'},${R()*.10})`;g.fillRect(500+R()*1200,500+R()*660,1+R()*4,1+R()*2)}for(let i=0;i<9;i++){const x=500+R()*1200,y=R()<.5?510:1150,q=g.createRadialGradient(x,y,0,x,y,60+R()*200);q.addColorStop(0,'rgba(120,85,30,.22)');q.addColorStop(1,'rgba(120,85,30,0)');g.fillStyle=q;g.fillRect(500,500,1200,660)}g.restore();
+g.strokeStyle='#31437a';g.lineWidth=7;g.strokeRect(545,545,1110,570);g.fillStyle='#31437a';g.font='600 58px Helvetica';for(const[i,t]of['Name','Subject','Class'].entries()){g.fillText(t,600,704+i*156);g.fillRect(860,722+i*156,740,3)}
+const ink='rgba(22,34,120,.86)';g.fillStyle=ink;g.font='112px "Bradley Hand","Noteworthy",cursive';[['Farzin',904,-.02],['Maths :(',896,.012],['4 B',916,-.01]].forEach(([t,x,a],i)=>{g.save();g.translate(x,700+i*156);g.rotate(a);g.fillText(t,0,0);g.restore()});g.restore();
+// biro doodles: gone over a few times, pressed hard
+const pen=(pts,n=3,w=4.2)=>{for(let k=0;k<n;k++){g.strokeStyle=`rgba(18,24,96,${.42+R()*.25})`;g.lineWidth=w*(.7+R()*.5);g.lineCap=g.lineJoin='round';g.beginPath();pts.forEach(([x,y],i)=>{const X=x+(R()-.5)*7,Y=y+(R()-.5)*7;if(!i)return g.moveTo(X,Y);const[a,b]=pts[i-1];g.quadraticCurveTo((a+x)/2+(R()-.5)*9,(b+y)/2+(R()-.5)*9,X,Y)});g.stroke()}};
+const at=(x,y,s,rot,f)=>{g.save();g.translate(x,y);g.rotate(rot);g.scale(s,s);f();g.restore()},S=100;
+at(1560,1380,1.05,.14,()=>[[[1,0],[0,1],[0,2],[1,3],[1,4]],[[1,0],[2,1],[2,2],[1.55,2.45]],[[1,1],[1,2],[2,3],[2,4],[1,5],[0,4],[0,3],[.45,2.55]]].forEach(p=>pen(p.map(([x,y])=>[x*S,y*S]),4)));
+at(230,1500,1,-.06,()=>{pen([[0,0],[130,0],[130,120],[260,120],[260,-40],[390,-40],[390,70],[520,70]],4,7);pen([[520,40],[570,45],[572,92],[520,98],[520,40]],3,5);pen([[610,66],[622,54],[634,66],[622,78],[610,66]],3,4)});
+at(1800,300,.8,.2,()=>{pen([[0,40],[90,40],[90,130],[0,130],[0,40]]);pen([[0,40],[45,0],[135,0],[90,40]]);pen([[135,0],[135,90],[90,130]])});
+g.globalAlpha=.75;at(1500,1275,1,-.05,()=>{g.fillStyle='rgba(18,24,96,.8)';g.font='74px "Bradley Hand",cursive';g.fillText('',0,0)});g.globalAlpha=1;
+// a mug stood here once
+for(let k=0;k<5;k++){g.strokeStyle=`rgba(48,16,4,${.10+R()*.12})`;g.lineWidth=5+R()*14;g.beginPath();g.arc(1745,1075+R()*5,262+R()*6,R()*6,R()*6+3.6);g.stroke()}
+g.restore();
+// height, wear, gloss
+H(()=>{g.save();g.beginPath();g.rect(0,0,N,N);g.clip();g.fillStyle='rgb(128,0,60)';g.fillRect(0,0,N,N);g.globalCompositeOperation='lighter';
+for(let i=0;i<40000;i++){g.fillStyle=`rgba(255,0,0,${R()*.09})`;g.fillRect(R()*N,R()*N,2+R()*4,2+R()*3)}g.fillStyle='rgb(50,0,0)';g.save();g.translate(1100,830);g.rotate(-.012);g.translate(-1100,-830);g.beginPath();g.roundRect(500,500,1200,660,30);g.fill();g.restore();
+for(let i=0;i<70;i++){const x=R()*N,y=R()*N,q=g.createRadialGradient(x,y,0,x,y,60+R()*260);q.addColorStop(0,`rgba(0,0,${120+R()*100|0},.5)`);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,N,N)}
+// rubbed edges and corners
+for(let i=0;i<3400;i++){const s=R()*4|0,t=R()*N,d=Math.pow(R(),3.2)*46,corner=Math.min(t,N-t)<170?2.3:1,x=s==0?d*corner:s==1?N-d*corner:t,y=s==2?d*corner:s==3?N-d*corner:t;g.fillStyle=`rgba(0,255,0,${.12+R()*.5})`;g.beginPath();g.ellipse(x,y,2+R()*9,1+R()*5,s<2?1.57:0,0,7);g.fill()}
+// creases across the corners
+const crease=(a,b)=>{g.globalCompositeOperation='source-over';for(const[o,col]of[[0,'rgba(40,0,60,.8)'],[5,'rgba(215,0,60,.6)']]){g.strokeStyle=col;g.lineWidth=5;g.beginPath();g.moveTo(a[0]+o,a[1]+o);g.quadraticCurveTo((a[0]+b[0])/2+30,(a[1]+b[1])/2-22,b[0]+o,b[1]+o);g.stroke()}g.globalCompositeOperation='lighter';for(let i=0;i<260;i++){const t=R();g.fillStyle=`rgba(0,255,0,${R()*.5})`;g.fillRect(a[0]+(b[0]-a[0])*t+60*t*(1-t)+(R()-.5)*9,a[1]+(b[1]-a[1])*t-44*t*(1-t)+(R()-.5)*9,2+R()*5,2+R()*3)}};
+crease([1610,N],[N,1700]);crease([1830,0],[N,250]);crease([112,1800],[330,N]);g.fillStyle='rgba(0,0,0,0)';g.restore()});
+g.strokeStyle='rgba(40,0,0,.6)';
+</script>

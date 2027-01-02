@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#000}</style><canvas id="c" width="1024" height="1024"></canvas><script>
+// wear for the path-traced phone: hairlines in red, a few deep ones in green, specks of dust in blue
+const g=c.getContext('2d');g.fillRect(0,0,1024,1024);g.globalCompositeOperation='lighter';let s=23;const R=()=>(s=s*16807%2147483647)/2147483647;
+const line=(col,w,L,n)=>{for(let i=0;i<n;i++){const x=R()*1024,y=R()*1024,a=R()*6.28,l=L*(.2+R()*R()*1.6),b=(R()-.5)*l*.25;g.strokeStyle=col(R());g.lineWidth=w*(.5+R());for(const ox of[-1024,0,1024])for(const oy of[-1024,0,1024]){const X=x+ox,Y=y+oy;g.beginPath();g.moveTo(X,Y);g.quadraticCurveTo(X+Math.cos(a)*l*.5-Math.sin(a)*b,Y+Math.sin(a)*l*.5+Math.cos(a)*b,X+Math.cos(a)*l,Y+Math.sin(a)*l);g.stroke()}}};
+line(r=>`rgb(${30+r*r*190|0},0,0)`,1,170,420);line(r=>`rgb(${60+r*120|0},0,0)`,1.1,40,520);line(r=>`rgb(0,${90+r*165|0},0)`,1.6,150,26);
+for(let i=0;i<900;i++){const r=.5+R()*R()*R()*2.6;g.fillStyle=`rgb(0,0,${90+R()*165|0})`;g.beginPath();g.ellipse(R()*1024,R()*1024,r,r*(.5+R()*.5),R()*3,0,6.3);g.fill()}
+for(let i=0;i<46;i++){const x=R()*1024,y=R()*1024,a=R()*6.28,l=8+R()*34;g.strokeStyle=`rgb(0,0,${120+R()*120|0})`;g.lineWidth=.9;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+Math.cos(a)*l,y+Math.sin(a)*l,x+R()*l,y+R()*l,x+Math.cos(a+1)*l,y+Math.sin(a+1)*l);g.stroke()}
+</script>

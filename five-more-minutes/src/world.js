@@ -17,10 +17,10 @@ const VB = `in vec3 iC,iH;in vec4 iQ,iM;uniform vec3 camW;out vec3 vW,vN,vLp;fla
 mat3 rot(vec4 q){vec3 a=q.xyz*q.w*2.,b=q.xyz*q.xyz*2.;float xy=q.x*q.y*2.,xz=q.x*q.z*2.,yz=q.y*q.z*2.;return mat3(1.-b.y-b.z,xy+a.z,xz-a.y,xy-a.z,1.-b.x-b.z,yz+a.x,xz+a.y,yz-a.x,1.-b.x-b.y);}
 void main(){mat3 R=rot(iQ);float bv=min(.16*iM.w,min(iH.x,min(iH.y,iH.z))*.48);vec3 l=position*(iH-bv)+normal*bv;vLp=l;vW=iC+R*l;vN=R*normal;fC=iC;fH=iH;fM=iM;fR=R;vec4 v=viewMatrix*modelMatrix*vec4(vW,1.);vZ=-v.z;gl_Position=projectionMatrix*v;}`;
 const FB = `precision highp float;in vec3 vW,vN,vLp;flat in vec3 fC,fH;flat in vec4 fM;flat in mat3 fR;in float vZ;uniform vec3 camW;out vec4 o;
-#define STEPS 18
-#define RSTEPS 14
+#define STEPS 22
+#define RSTEPS 20
 ${CODEC}${NOISE}${SKY}${WORLD}
-void main(){vec3 n=normalize(vN),rd=normalize(vW-camW);float j=ign(gl_FragCoord.xy),dark=min(fM.x,1.);if(dot(n,rd)>0.)n=reflect(n,rd);
+void main(){vec3 n=normalize(vN),rd=normalize(vW-camW);float j=ign(gl_FragCoord.xy+fr*5.588238),dark=min(fM.x,1.);if(dot(n,rd)>0.)n=reflect(n,rd);
  float F=.045+.955*pow(1.-max(0.,-dot(n,rd)),5.);vec3 R=reflect(rd,n);vec3 refl=min(trace(vW+n*.35,R,j,2.2),vec3(7.));
  vec3 ld=refract(rd,n,.66)*fR;vec3 tt=(sign(ld)*fH-vLp)/(ld+sign(ld)*1e-5);float t=min(tt.x,min(tt.y,tt.z))*max(1.,fM.x);vec3 ex=fC+fR*(vLp+ld*min(tt.x,min(tt.y,tt.z))),wd=fR*ld;
  vec3 L;if(wd.y<-.02){vec2 q=ex.xz+wd.xz/max(-wd.y,.03)*max(ex.y,0.);L=emis(q)*inside(q)+ambC*.02;}else L=sky(wd,4.5)*.55+panel(ex.xz)*.12;
@@ -36,7 +36,7 @@ void main(){vec3 n=normalize(vN),rd=normalize(vW-camW);float j=ign(gl_FragCoord.
 export class World {
   constructor(U, lcd) {
     this.U = U; this.lcd = lcd; this.h = new Float32Array(N); this.vel = new Float32Array(N); this.waves = []; this.debris = []; this.letters = null; this.group = new T.Group();
-    this.group.matrixAutoUpdate = false; this.group.matrix.set(PX, 0, 0, -42 * PX, 0, 0, -PX, LCD_CY + SZ / 2 * PX, 0, PX, 0, LCD_Z, 0, 0, 0, 1);
+    this.group.matrixAutoUpdate = false; this.sink(0);
     this.lcdData = new Uint8Array(N); this.lcdT = new T.DataTexture(this.lcdData, W, H, T.RedFormat); this.hd = new Uint8Array(HW * HH); this.hmap = new T.DataTexture(this.hd, HW, HH, T.RedFormat); for (const t of [this.lcdT, this.hmap]) { t.minFilter = t.magFilter = T.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; }
     U.lcdT.value = this.lcdT; U.hmap.value = this.hmap; this.camW = U.camW;
     const bm = new T.ShaderMaterial({ glslVersion: T.GLSL3, uniforms: U, vertexShader: VB, fragmentShader: FB });
@@ -44,26 +44,26 @@ export class World {
     this.field = inst(block([q45, 0, 0, q45]), 4600); this.fine = inst(block([q45, q22, 0, 0, q22, q45]), 90);
     this.floor = this.makeFloor(); this.walls = this.makeWalls(); this.ceil = this.makeCeiling(); this.motes = this.makeMotes();
   }
+  // the floor drops away under the glass as you come closer, so the walls are already there when you pass through
+  sink(units) { this.group.matrix.set(PX, 0, 0, -42 * PX, 0, 0, -PX, LCD_CY + SZ / 2 * PX, 0, PX, 0, LCD_Z - units * PX, 0, 0, 0, 1); this.group.matrixWorldNeedsUpdate = true; }
   put(m, x, y, z, a, b, c, q, dark, em = 0, bev = 1) { if (m.n >= m.max) return; const d = m.buf.array, o = m.n++ * 14; d[o] = x; d[o + 1] = y; d[o + 2] = z; d[o + 3] = a; d[o + 4] = b; d[o + 5] = c; d[o + 6] = q[0]; d[o + 7] = q[1]; d[o + 8] = q[2]; d[o + 9] = q[3]; d[o + 10] = dark; d[o + 11] = em; d[o + 12] = 0; d[o + 13] = bev; }
   makeFloor() {
-    const g = new T.PlaneGeometry(99, 70); g.rotateX(-Math.PI / 2); g.translate(42, 0, SZ / 2);
+    const g = new T.PlaneGeometry(99, 70, 30, 22); g.rotateX(-Math.PI / 2); g.translate(42, 0, SZ / 2);
     const m = new T.Mesh(g, new T.ShaderMaterial({
-      uniforms: this.U, vertexShader: 'varying vec3 vW,vR;varying float vZ;void main(){vW=position;vec4 w=modelMatrix*vec4(position,1.);vR=w.xyz;vec4 v=viewMatrix*w;vZ=-v.z;gl_Position=projectionMatrix*v;}',
-      fragmentShader: `precision highp float;varying vec3 vW,vR;varying float vZ;uniform vec3 camW;uniform float sunOut,inOn;
-#define STEPS 22
-#define RSTEPS 18
+      uniforms: this.U, vertexShader: 'uniform float inOn,sunk;varying vec3 vW,vR;varying float vZ;void main(){vW=position;vec3 q=position;if(inOn<.5){vec2 m=vec2((q.x-42.)*.375,15.3-(q.z-28.8)*.375);q.y-=max(0.,(8.45-(9.5-.0052*m.x*m.x-.00052*(m.y+6.)*(m.y+6.)))/.375-sunk);}vec4 w=modelMatrix*vec4(q,1.);vR=w.xyz;vec4 v=viewMatrix*w;vZ=-v.z;gl_Position=projectionMatrix*v;}',
+      fragmentShader: `precision highp float;varying vec3 vW,vR;varying float vZ;uniform vec3 camW;uniform float sunOut,inOn,lift;
+#define STEPS 26
+#define RSTEPS 24
 ${CODEC}${NOISE}${SKY}${GOBO}${WORLD}
 float cell(vec2 q,out float gap){vec2 fw=max(fwidth(q),1e-4),p=q-.5,i=floor(p),f=clamp((p-i-.5)/fw+.5,0.,1.);vec2 e=abs(fract(q)-.5);vec2 g=smoothstep(.5-.045-fw*.5,.5-.045+fw*.5,e);gap=max(g.x,g.y)*(1.-smoothstep(.25,.9,max(fw.x,fw.y)));return texture2D(lcdT,(i+f+.5)/vec2(84.,48.)).r;}
-void main(){if(inOn<.5){vec2 m=vec2((vW.x-42.)*.375,15.3-(vW.z-28.8)*.375);if(9.5-.0052*m.x*m.x-.00052*(m.y+6.)*(m.y+6.)<7.8||abs(m.x)>17.6)discard;}
- vec3 rd=normalize(vW-camW);vec2 q=vW.xz/vec2(1.,1.2);float j=ign(gl_FragCoord.xy);vec2 inA=step(vec2(0.),q)*step(q,vec2(84.,48.));float A=inA.x*inA.y;
+void main(){if(inOn<.5){vec2 m=vec2((vW.x-42.)*.375,15.3-(vW.z-28.8)*.375);if(abs(m.x)>18.||m.y>28.||m.y<1.8)discard;}
+ vec3 rd=normalize(vW-camW);vec2 q=vW.xz/vec2(1.,1.2);float j=ign(gl_FragCoord.xy+fr*5.588238);vec2 inA=step(vec2(0.),q)*step(q,vec2(84.,48.));float A=inA.x*inA.y;
  float gap,g2;float l=cell(q,gap)*A;gap*=A;vec2 par=-rd.xz/max(.25,-rd.y)*.16;float ls=texture2D(lcdT,(q-vec2(par.x,par.y/1.2)*1.5+vec2(.12,.2))/vec2(84.,48.)).r*A;
- float near=1.-smoothstep(.04,.3,fwidth(q.x));vec2 sp=vW.xz*9.;float gr=mix(1.,.90+.2*vn(vW.xz*3.1)*vn(sp)+.10*hash(floor(sp)),near);
- vec3 base=panel(vW.xz)*gr;float on=l*(1.-gap*.9);float off=(1.-on*.93)*(1.-.20*ls*(1.-on))*(1.-gap*.10)*(1.-.045*A*(1.-gap));
+ float near=1.-smoothstep(.04,.3,fwidth(q.x));vec2 sp=vW.xz*9.;float gr=mix(1.,.94+.10*vn(vW.xz*3.1)+.05*vn(sp),near);
+ vec3 base=(panel(vW.xz)+(1.-rise)*lift*sunC*.018*vec3(.92,1.,.62))*gr;float on=l*(1.-gap*.9);float off=(1.-on*.93)*(1.-.20*ls*(1.-on))*(1.-gap*.10)*(1.-.045*A*(1.-gap));
  float sh=mix(gobo(vR)*(1.-.5*smoothstep(0.,1.,max(abs(vW.x-42.)-44.,abs(vW.z-28.8)-29.))),shade(vW+vec3(0,.03,0),j),rise);
  float ao=mix(1.,occ(vW,vec3(0,1,0)),rise);vec3 c=base*off*mix(.35,1.,ao);c+=sunC*sh*max(0.,sunW.y)*vec3(.33,.40,.16)*.318*off*sunOut*gr;
  c+=points_(vW,vec3(0,1,0),0.)*vec3(.5,.6,.2)*off;
- // glints in the reflector and a faint rainbow from the conductive coating
- float gl=step(.992,hash(floor(sp*1.7)))*near;c+=sunC*sh*gl*.07*off;
  vec3 n=normalize(vec3((vn(vW.xz*.7)-.5)*.012,1.,(vn(vW.xz*.7+9.)-.5)*.012));vec2 ed=(fract(q)-.5)*on*near;n=normalize(n+vec3(pow(abs(ed.x)*2.,8.)*sign(ed.x),0.,pow(abs(ed.y)*2.,8.)*sign(ed.y))*.35);
  float F=(.035+.965*pow(1.-max(0.,-dot(n,rd)),5.));if(rise>.01){vec3 R=reflect(rd,n);R.y=max(R.y,.01);c=c*(1.-F)+min(trace(vW+vec3(0,.05,0),R,j,2.5),vec3(6.))*F*rise;vec3 h=normalize(sunW-rd);c+=min(sunC*sh*pow(max(0.,dot(n,h)),700.)*.5,vec3(3.))*rise;}
  c*=1.+.05*near*A*sin(vec3(0.,2.1,4.2)+dot(rd.xz,vec2(9.,7.))+vW.x*.2)*(1.-on);
@@ -72,21 +72,23 @@ void main(){if(inOn<.5){vec2 m=vec2((vW.x-42.)*.375,15.3-(vW.z-28.8)*.375);if(9.
   }
   makeWalls() {
     const g = new T.BufferGeometry(), P = [], I = [], x0 = -4.5, x1 = 88.5, z0 = -3.5, z1 = 61.1, B = 70, quad = (...v) => { const o = P.length / 3; v.forEach(a => P.push(...a)); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-    quad([x0, 0, z0], [x1, 0, z0], [x1, 1, z0], [x0, 1, z0]); quad([x0, 0, z1], [x0, 0, z0], [x0, 1, z0], [x0, 1, z1]); quad([x1, 0, z0], [x1, 0, z1], [x1, 1, z1], [x1, 1, z0]); quad([x1, 0, z1], [x0, 0, z1], [x0, 1, z1], [x1, 1, z1]);
+    const side = (ax, az, bx, bz) => { for (let i = 0; i < 16; i++) { const p = k => [ax + (bx - ax) * k / 16, az + (bz - az) * k / 16], [a, b] = p(i), [c, d] = p(i + 1); quad([a, 0, b], [c, 0, d], [c, 1, d], [a, 1, b]); } };
+    // in short pieces, because seen from outside their tops follow the curve of the glass
+    side(x0, z0, x1, z0); side(x0, z1, x0, z0); side(x1, z0, x1, z1); side(x1, z1, x0, z1);
     quad([x0 - B, 1, z0 - B], [x0 - B, 1, z0], [x1 + B, 1, z0], [x1 + B, 1, z0 - B]); quad([x0 - B, 1, z1], [x0 - B, 1, z1 + B], [x1 + B, 1, z1 + B], [x1 + B, 1, z1]); quad([x0 - B, 1, z0], [x0 - B, 1, z1], [x0, 1, z1], [x0, 1, z0]); quad([x1, 1, z0], [x1, 1, z1], [x1 + B, 1, z1], [x1 + B, 1, z0]);
     g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setIndex(I);
-    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: this.U, vertexShader: 'uniform float wallH,inOn;varying vec3 vW;varying float vZ,vY;void main(){vec3 q=position;if(inOn<.5)q.xz=clamp(q.xz,vec2(-4.5,-3.5),vec2(88.5,61.1));vec2 m=vec2((q.x-42.)*.375,15.3-(q.z-28.8)*.375);float lip=(9.55-.0052*m.x*m.x-.00052*(m.y+6.)*(m.y+6.)-7.8)/.375;vW=vec3(q.x,q.y*(inOn<.5?max(lip,.02):wallH),q.z);vY=position.y;vec4 v=viewMatrix*modelMatrix*vec4(vW,1.);vZ=-v.z;gl_Position=projectionMatrix*v;}',
-      fragmentShader: `precision highp float;varying vec3 vW;varying float vZ,vY;uniform vec3 camW;uniform float wallH,inOn;
+    const m = new T.Mesh(g, new T.ShaderMaterial({ side: T.DoubleSide, uniforms: this.U, vertexShader: 'uniform float wallH,inOn,sunk;varying vec3 vW;varying float vZ,vY;void main(){vec3 q=position;if(inOn<.5)q.xz=mix(vec2(-5.6,-4.6),vec2(89.6,64.2),clamp((q.xz-vec2(-4.5,-3.5))/vec2(93.,64.6),0.,1.));vec2 m=vec2((q.x-42.)*.375,15.3-(q.z-28.8)*.375);float lip=(mix(8.4,9.55,smoothstep(1.,5.,sunk))-.0052*m.x*m.x-.00052*(m.y+6.)*(m.y+6.)-7.8)/.375;vW=vec3(q.x,inOn<.5?(q.y>.5?max(lip+sunk,.02):-3.):q.y*wallH,q.z);vY=position.y;vec4 v=viewMatrix*modelMatrix*vec4(vW,1.);vZ=-v.z;gl_Position=projectionMatrix*v;}',
+      fragmentShader: `precision highp float;varying vec3 vW;varying float vZ,vY;uniform vec3 camW;uniform float wallH,inOn,sunk;
 #define STEPS 8
 #define RSTEPS 8
 ${CODEC}${NOISE}${SKY}${WORLD}
-void main(){if(inOn>.5&&camW.z>61.&&vW.z>61.09)discard;vec3 rd=normalize(vW-camW);vec3 n=vW.y>wallH*.999?vec3(0,1,0):abs(vW.x+4.5)<.01?vec3(1,0,0):abs(vW.x-88.5)<.01?vec3(-1,0,0):vW.z<0.?vec3(0,0,1):vec3(0,0,-1);
+void main(){if(inOn<.5?sunk<1.:camW.z>61.&&vW.z>61.09)discard;vec3 rd=normalize(vW-camW);vec3 n=vW.y>wallH*.999&&inOn>.5?vec3(0,1,0):vW.x<-4.49&&vW.z>-4.59&&vW.z<64.1?vec3(1,0,0):vW.x>88.49&&vW.z>-4.59&&vW.z<64.1?vec3(-1,0,0):vW.z<0.?vec3(0,0,1):vec3(0,0,-1);
  vec2 uv=n.y>.5?vW.xz:vec2(dot(vW.xz,abs(n.zx)),vW.y);float gr=vn(uv*2.3)*.5+vn(uv*9.)*.5;n=normalize(n+.035*(vec3(vn(uv*5.),vn(uv*5.+7.),vn(uv*5.+19.))-.5));
  vec3 alb=vec3(.020,.027,.058)*(.8+.4*gr);if(n.y<.5){float gk=smoothstep(.1,-.1,abs(vW.y-4.6)-.7),ln=smoothstep(.22,.0,abs(abs(vW.y-4.6)-.95));alb=mix(alb,vec3(.010),gk);alb*=1.-.85*ln;alb*=1.-.5*smoothstep(.16,.0,abs(vW.y-wallH+1.6));}vec2 fp=clamp(vW.xz+n.xz*3.,vec2(0.),vec2(84.,57.6));vec3 c=alb*(panel(fp)*2.2*exp(-vW.y*.10)*(n.y>.5?0.:1.)+ambC*(.4+.6*n.y)+sunC*.318*max(0.,dot(n,sunW))*(n.y>.5?1.:.5));
- float F=.045+.955*pow(1.-max(0.,-dot(n,rd)),5.);vec3 R=reflect(rd,n);c+=(R.y<0.?emis(vW.xz+R.xz/max(-R.y,.03)*vW.y):sky(R,5.))*F*.34;
+ float F=.045+.955*pow(1.-max(0.,-dot(n,rd)),5.);vec3 R=reflect(rd,n);{float ky=smoothstep(.10,-.10,R.y);vec3 sk=sky(normalize(vec3(R.x,max(R.y,.02),R.z)),5.);c+=mix(sk,emis(vW.xz+R.xz/max(-R.y,.12)*vW.y),ky)*F*.34;}
  // the little side LEDs that light the display
  if(abs(vW.x-42.)>46.&&n.y<.5){float a=abs(mod(vW.z,19.2)-9.6);float d=length(max(vec2(a-1.,abs(vW.y-2.2)-.45),0.))-.35;float b=smoothstep(.2,-.2,d);c=mix(c,vec3(.10,.12,.06)+vec3(.62,1.,.16)*back*6.,b);c+=vec3(.5,.9,.12)*back*.5*exp(-max(d,0.)*.7);}
- c*=mix(.5,1.,smoothstep(0.,1.5,vW.y));gl_FragColor=vec4(c,vZ);}` }));
+ c*=mix(.5,1.,smoothstep(0.,1.5,vW.y));if(inOn<.5)c=mix(panel(fp)*(.62-.16*clamp(vW.y/4.6,0.,1.)),c,smoothstep(.3,3.,sunk));gl_FragColor=vec4(c,vZ);}` }));
     m.frustumCulled = false; this.group.add(m); return m;
   }
   makeCeiling() { // underside of the window: a mirror at grazing angles, with years of scratches

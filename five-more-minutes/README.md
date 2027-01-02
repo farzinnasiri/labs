@@ -1,6 +1,6 @@
 # Five More Minutes
 
-Your old phone is leaning on a maths book in your bedroom, one afternoon around 2003. Press a key and the camera goes through the glass: the pixels stand up, the snake is real, and the sky is your bedroom. Then Mum calls.
+Your old phone is leaning on a maths book in your bedroom, one afternoon around 2003. Press a key and the camera goes through the glass: the pixels stand up, the snake is real, and the sky is your bedroom. Then Mom calls.
 
 **[Try it](https://labs.farzin.space/five-more-minutes/)**
 
@@ -8,20 +8,21 @@ Your old phone is leaning on a maths book in your bedroom, one afternoon around 
 
 ![Inside the display](screenshots/inside.jpg)
 
-![Mum is calling](screenshots/mum.jpg)
+![Mom is calling](screenshots/mom.jpg)
 
-Everything inside is the same 84 × 48 picture you see on the little display. Scroll or press Space to pull back out and watch yourself still playing on it. You can ask for five more minutes, and it will get later every time.
+Everything inside is the same 84 × 48 picture you see on the little display. Scroll or press Space to pull back out and watch yourself still playing on it. When Mom calls you can decline, but it gets later every time.
 
 | | |
 | --- | --- |
 | On the desk | Click the phone's keys, or drag it to pick it up |
-| Inside | Arrow keys, or tap left and right |
-| In and out | Space, scroll, or touch with two fingers |
+| Inside | WASD or the arrow keys. On a phone, tap left and right |
+| In and out | Space, scroll, or touch with two fingers. Esc also takes you out |
+| When somebody calls | C declines and Enter answers, or click the glowing keys |
 | Sound | M |
 
 `?film` plays a take of about 30 seconds with nobody at the controls and nothing on screen. Click once to restart it with sound.
 
-The phone was modelled from scratch in code. The bedroom is path traced in Blender at three times of day and projected back onto its own geometry, and everything else is drawn live. All the sound is synthesized in the browser. The props are credited in [CREDITS.md](CREDITS.md).
+The phone was modelled from scratch in code. It and the bedroom are path traced in Blender at three times of day, and the pictures are projected back onto their own geometry. The world inside the display is drawn live. All the sound is synthesized in the browser. The ringtone and the props are credited in [CREDITS.md](CREDITS.md).
 
 **Stack:** Three.js, WebGL 2, GLSL, Web Audio, Blender, Python, JavaScript, Vite.
 

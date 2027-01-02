@@ -1,16 +1,19 @@
 // All sound is synthesized here. Two places exist: the bedroom (dry, small speaker) and inside the glass (huge, wet).
 const P = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27];
-// An original ringtone: [semitones above A5, sixteenths]
-const TUNE = [[3, 1], [7, 1], [10, 2], [7, 1], [12, 1], [10, 2], [5, 1], [8, 1], [12, 2], [8, 1], [7, 1], [3, 2], [null, 2]];
+// The phrase everybody knows, from Francisco Tárrega's Gran Vals (1902): [semitones from A5, eighths]
+const TUNE = [[7, 1], [5, 1], [-3, 2], [-1, 2], [4, 1], [2, 1], [-7, 2], [-5, 2], [2, 1], [0, 1], [-8, 2], [-5, 2], [0, 4], [null, 3]];
+const RATE = 48000, ROOMS = {};
+// the echoes take a moment to work out, so it happens while the page loads and not on the first key press
+const echo = (len, dec, lp) => { const k = RATE * len | 0, r = new AudioBuffer({ length: k, numberOfChannels: 2, sampleRate: RATE }); for (let ch = 0; ch < 2; ch++) { const a = r.getChannelData(ch); let y = 0, e = 1; const f = Math.exp(-dec / RATE); for (let i = 0; i < k; i++) { e *= f; y += (Math.random() * 2 - 1 - y) * (lp * e + .05); a[i] = y * e * Math.min(1, i / 300); } } return r; };
+export const tuneRooms = () => { ROOMS.room ??= echo(.5, 11, .5); ROOMS.glass ??= echo(3.6, 1.7, .75); };
 export class Sound {
   on = true; depth = 0;
   start() {
-    if (this.c) { this.c.resume(); return; } const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    if (this.c) { this.c.resume(); return; } const c = this.c = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive', sampleRate: RATE });
     this.master = c.createGain(); this.master.gain.value = this.on ? .9 : 0; const lim = c.createDynamicsCompressor(); lim.threshold.value = -9; lim.ratio.value = 9; lim.attack.value = .003; lim.release.value = .18; this.master.connect(lim).connect(c.destination);
     const n = c.sampleRate * 2, b = this.noise = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
-    const ir = (len, dec, lp) => { const k = c.sampleRate * len | 0, r = c.createBuffer(2, k, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const a = r.getChannelData(ch); let y = 0; for (let i = 0; i < k; i++) { const e = Math.exp(-i / c.sampleRate * dec); y += (Math.random() * 2 - 1 - y) * (lp * e + .05); a[i] = y * e * Math.min(1, i / 300); } } const v = c.createConvolver(); v.buffer = r; return v; };
-    this.room = c.createGain(); const rr = ir(.5, 11, .5), rg = c.createGain(); rg.gain.value = .5; this.roomLP = c.createBiquadFilter(); this.roomLP.type = 'lowpass'; this.roomLP.frequency.value = 18000; this.room.connect(this.roomLP).connect(this.master); this.roomLP.connect(rr).connect(rg).connect(this.master);
-    this.glass = c.createGain(); this.glass.gain.value = 0; const gr = ir(3.6, 1.7, .75), gg = c.createGain(); gg.gain.value = .9; this.glass.connect(this.master); this.glass.connect(gr).connect(gg).connect(this.master);
+    tuneRooms(); const ir = b => { const v = c.createConvolver(); v.buffer = b; return v; }; this.room = c.createGain(); const rr = ir(ROOMS.room), rg = c.createGain(); rg.gain.value = .5; this.roomLP = c.createBiquadFilter(); this.roomLP.type = 'lowpass'; this.roomLP.frequency.value = 18000; this.room.connect(this.roomLP).connect(this.master); this.roomLP.connect(rr).connect(rg).connect(this.master);
+    this.glass = c.createGain(); this.glass.gain.value = 0; const gr = ir(ROOMS.glass), gg = c.createGain(); gg.gain.value = .9; this.glass.connect(this.master); this.glass.connect(gr).connect(gg).connect(this.master);
     this.ambience(); this.clock = setInterval(() => this.tick(), 60);
   }
   get t() { return this.c.currentTime; }
@@ -47,13 +50,15 @@ export class Sound {
   smash(n) { if (!this.c) return; const t = this.t; this.shards(Math.min(16, 5 + n), .085); this.osc('triangle', 196 * 2 ** (P[(this.sm = ((this.sm ?? 0) + 1) % 11)] / 12), t, .7, .26, this.glass); this.osc('sine', 95, t, .22, .8, this.glass, { to: 45 }); this.speaker(1900, t, .02, .03 * (1 - this.depth)); }
   tap(f = 520) { if (!this.c) return; const t = this.t; this.osc('sine', f, t, .25, .15, this.glass); this.osc('sine', f * 2.7, t, .09, .05, this.glass); this.hiss(t, .01, .08, this.glass, { f: 3000, q: 1 }); this.speaker(f * 2, t, .02, .025 * (1 - this.depth)); }
   // the call, heard from inside: the same tune, slowed until the phone is the size of a cathedral
-  giant() { if (!this.c) return; const t = this.t; let a = t + .05; for (const [s, l] of TUNE.slice(0, 6)) { if (s !== null) { const f = 220 * 2 ** (s / 12); for (const [m, g] of [[1, .22], [2, .11], [3, .06], [.5, .16]]) this.osc(m === .5 ? 'sine' : 'square', f * m, a, l * .17 + .25, g * .55, this.glass, { a: .01, det: Math.random() * 8 }); } a += l * .19; } this.quake(1.7); }
+  giant() { if (!this.c) return; const t = this.t; let a = t + .05; for (const [s, l] of TUNE.slice(0, 4)) { if (s !== null) { const f = 165 * 2 ** (s / 12); for (const [m, g] of [[1, .22], [2, .11], [3, .06], [.5, .16]]) this.osc(m === .5 ? 'sine' : 'square', f * m, a, l * .22 + .25, g * .55, this.glass, { a: .01, det: Math.random() * 8 }); } a += l * .27; } this.quake(1.7); }
   quake(d) { const c = this.c, t = this.t, o = c.createOscillator(), g = c.createGain(), m = c.createOscillator(), k = c.createGain(); o.type = 'sawtooth'; o.frequency.value = 38; m.type = 'square'; m.frequency.value = 13; k.gain.value = .22; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.36, t + .3); g.gain.setValueAtTime(.36, t + d); g.gain.linearRampToValueAtTime(0, t + d + .3); m.connect(k).connect(g.gain); const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 190; o.connect(lp).connect(g).connect(this.glass); o.start(t); m.start(t); o.stop(t + d + .4); m.stop(t + d + .4); }
   startRing(who) { if (!this.c) return; this.ringing = true; this.who = who; this.rt = this.t + .05; }
   stopRing() { this.ringing = false; }
-  ring() { let a = this.rt; const s0 = .118, up = this.who === 'Dad' ? -7 : 0; for (const [s, l] of TUNE) { if (s !== null) this.speaker(880 * 2 ** ((s + up) / 12), a, l * s0 * .92, .085); a += l * s0; } this.buzz(this.rt, .95); this.rt = a; }
-  buzz(t, d) { const c = this.c, o = c.createOscillator(), b = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t); o.frequency.linearRampToValueAtTime(162, t + .08); b.type = 'lowpass'; b.frequency.value = 700; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.30, t + .05); g.gain.setValueAtTime(.30, t + d); g.gain.linearRampToValueAtTime(0, t + d + .07); o.connect(b).connect(g).connect(this.room); o.start(t); o.stop(t + d + .1); for (let i = 0; i < d * 27; i++) this.hiss(t + i / 27 + Math.random() * .006, .012, .10 + Math.random() * .09, this.room, { f: 700 + Math.random() * 900, q: 1.6 }); this.buzzes = [t, t + d]; }
-  get shaking() { return this.ringing && this.buzzes && this.t > this.buzzes[0] && this.t < this.buzzes[1]; }
+  ring() { let a = this.rt; const s0 = .142, up = this.who === 'Dad' ? -5 : 0; for (const [s, l] of TUNE) { if (s !== null) this.speaker(880 * 2 ** ((s + up) / 12), a, l * s0 * .92, .085); a += l * s0; } this.buzz(this.rt, 1.1); this.buzz(this.rt + 1.9, 1.1); this.rt = a; }
+  buzz(t, d) { const c = this.c, o = c.createOscillator(), b = c.createBiquadFilter(), g = c.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(120, t); o.frequency.linearRampToValueAtTime(162, t + .08); b.type = 'lowpass'; b.frequency.value = 700; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.30, t + .05); g.gain.setValueAtTime(.30, t + d); g.gain.linearRampToValueAtTime(0, t + d + .07); o.connect(b).connect(g).connect(this.room); o.start(t); o.stop(t + d + .1); for (let i = 0; i < d * 27; i++) this.hiss(t + i / 27 + Math.random() * .006, .012, .10 + Math.random() * .09, this.room, { f: 700 + Math.random() * 900, q: 1.6 }); (this.buzzes ??= []).push([t, t + d]); if (this.buzzes.length > 4) this.buzzes.shift(); }
+  // refused: two short falling notes
+  decline() { if (!this.c) return; const t = this.t; this.speaker(980, t, .09, .05); this.speaker(620, t + .11, .16, .05); }
+  get shaking() { return this.ringing && !!this.buzzes?.some(([a, b]) => this.t > a && this.t < b); }
   // a parent heard through a tiny earpiece. syllables: [vowel, semitones, length]
   voice(syl, base) {
     if (!this.c) return 0; const c = this.c, V = { i: [300, 2300, 3000], I: [400, 1950, 2550], e: [560, 1800, 2500], a: [780, 1250, 2550], A: [680, 1100, 2500], o: [500, 880, 2450], u: [340, 900, 2250], '@': [500, 1450, 2450] }; let t = this.t + .12; const t0 = t;
@@ -66,5 +71,5 @@ export class Sound {
 }
 // "Dinner's ready! Come down now." / "Right. Now." as vowels and melody
 export const LINES = {
-  Mum: { syl: [['I', 7, .15], ['@', 2, .16], ['e', 9, .2, 1], ['i', 4, .36], [0, 0, .28], ['A', 2, .16], ['a', 6, .24], [0, 0, .05], ['a', 3, .2], ['u', -2, .32]], base: 205 },
+  Mom: { syl: [['I', 7, .15], ['@', 2, .16], ['e', 9, .2, 1], ['i', 4, .36], [0, 0, .28], ['A', 2, .16], ['a', 6, .24], [0, 0, .05], ['a', 3, .2], ['u', -2, .32]], base: 205 },
   Dad: { syl: [['a', 0, .24, 1], [0, 0, .25], ['a', -2, .2], ['u', -5, .34], [0, 0, .2], ['i', 1, .12], ['@', 0, .1], ['o', -3, .4]], base: 104 } };

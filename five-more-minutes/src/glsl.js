@@ -18,7 +18,7 @@ float gobo(vec3 p){if(sunRoom.z>-.01||lampOn>.999)return 1.;float t=(-595.-p.z)/
  a*=mix(.22,1.,smoothstep(-20.,20.,h.x-52.))*mix(.22,1.,1.-smoothstep(-20.,20.,h.x-585.));
  return mix(a*smoothstep(73.,95.,h.y),1.,lampOn);}`;
 export const WORLD = `
-uniform sampler2D lcdT,hmap;uniform vec3 sunW,sunC,glowCol,ambC;uniform float back,rise,time,night;uniform vec4 glow[3];
+uniform sampler2D lcdT,hmap;uniform float fr;uniform vec3 sunW,sunC,glowCol,ambC;uniform float back,rise,time,night;uniform vec4 glow[3];
 const float TOP=32.;
 float hgt(vec2 p){return textureLod(hmap,vec2(p.x/84.,p.y/57.6),0.).r*TOP*rise;}
 float lev(vec2 p){return textureLod(lcdT,vec2(p.x/84.,p.y/57.6),0.).r;}
@@ -26,7 +26,7 @@ float inside(vec2 p){vec2 q=max(vec2(-4.5,-3.5)-p,p-vec2(88.5,61.1));return 1.-s
 // light leaving the diffuser: backlight LEDs along both sides plus daylight bounced off the reflector
 vec3 panel(vec2 p){float e=.72+.5*exp(-(p.x+4.)*.055)+.5*exp(-(88.-p.x)*.055);return glowCol*back*e+ambC*vec3(.30,.40,.155);}
 vec3 emis(vec2 p){return panel(p)*(1.-.9*lev(p))*inside(p);}
-float shade(vec3 p,float j){float t=.25+.5*j,r=1.;for(int i=0;i<STEPS;i++){vec3 q=p+sunW*t;if(q.y>TOP*.8)break;float h=hgt(q.xz);r=min(r,1.-clamp((h-q.y)/(t*.045+.12)+.3,0.,1.));t+=.45+t*.085;}return r;}
+float shade(vec3 p,float j){p.xz+=(vec2(j,fract(j*7.31))-.5)*.2;float t=.25+.5*j,r=1.;for(int i=0;i<STEPS;i++){vec3 q=p+sunW*t;if(q.y>TOP*.8)break;float h=hgt(q.xz);r=min(r,1.-clamp((h-q.y)/(t*.045+.12)+.3,0.,1.));t+=.45+t*.085;}return r;}
 float occ(vec3 p,vec3 n){float o=0.;for(int i=0;i<8;i++){float a=float(i)*2.4,r=.5+float(i)*.42;vec2 d=vec2(cos(a),sin(a))*r;vec2 q=p.xz+n.xz*.6+d;float h=hgt(q)-p.y;o+=clamp(h/(r+.4),0.,1.);}return 1.-o/8.;}
 vec3 points_(vec3 p,vec3 n,float wrap){vec3 c=vec3(0);for(int i=0;i<3;i++){vec3 d=glow[i].xyz-p;float r=dot(d,d);c+=vec3(.75,1.,.28)*glow[i].w*max(0.,(dot(n,d)/sqrt(r)+wrap)/(1.+wrap))/(1.+r*.22);}return c;}
 // what a ray leaving p sees: other blocks first, then the bedroom
