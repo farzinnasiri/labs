@@ -121,7 +121,9 @@ void main(){vec3 rd=normalize(vW-camW);float c0=abs(rd.y);float F=.04+.96*pow(1.
     const l = this.lcd, { h, field, fine } = this, I = [0, 0, 0, 1]; field.n = fine.n = 0;
     for (const w of this.waves) w.t += dt; this.waves = this.waves.filter(w => w.t < 1.7);
     for (let i = 0; i < N; i++) this.lcdData[i] = l.level[i] * 255; this.lcdT.needsUpdate = true;
-    if (rise < .002) { this.hd.fill(0); this.hmap.needsUpdate = true; field.geometry.instanceCount = fine.geometry.instanceCount = 0; this.letters = null; return; }
+    if (rise < .002) { this.hd.fill(0); this.hmap.needsUpdate = true; field.geometry.instanceCount = fine.geometry.instanceCount = 0; this.letters = null; this.yaw = null;
+      // the camera is already on its way in, so it has to know where this game's snake is
+      if (game?.kind === 'snake') { const [x, y] = game.at(0); this.head = [x, .26, y * 1.2]; } return; }
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const i = y * W + x; let to = l.tall[i] ? l.level[i] * l.tall[i] * .62 : 0;
       for (const w of this.waves) { const d = Math.hypot(x + .5 - w.x, (y + .5) * 1.2 - w.z), f = d - w.t * w.speed; if (f < 2 && f > -9) to += w.amp * Math.exp(-w.t * 2.3) * Math.max(0, Math.sin((2 - f) * .571)) * (d < 1 ? .5 : 1); }

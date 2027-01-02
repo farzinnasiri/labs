@@ -132,7 +132,9 @@ addEventListener('resize', () => { fit = true; });
 const pose = { p: V(), t: V(), up: V() };
 function chase() { // camera inside, in display units
   const p = pose.p, t = pose.t, tall = cam.aspect < 1; if (game?.kind === 'bricks') { if (tall) { p.set(mix(42, game.pad, .8), 34, 60.4); t.set(mix(42, game.pad, .8), 0, 34); } else { const k = smooth(.80, 1, dive); p.set(mix(42, game.pad, .45), mix(12, 19, k), mix(40, 70, k)); t.set(mix(42, game.pad, .55), mix(3, 5, k), mix(12, 32, k)); } }   // in through the glass first, then back to where the paddle is in view
-  else { const h = world.head || [39, 1, 40], s = Math.sin(cy), c = Math.cos(cy); const B = tall ? 19 : 15; p.set(h[0] - s * B, tall ? 13 : 10.2, h[2] - c * B); t.set(h[0] + s * 12, tall ? 3 : 5.7, h[2] + c * 12); p.x = clamp(p.x, -2.5, 86.5); p.z = clamp(p.z, 10.5, 60.200); }
+  else { const h = world.head || [39, 1, 40], s = Math.sin(cy), c = Math.cos(cy); const B = tall ? 19 : 15; p.set(h[0] - s * B, tall ? 13 : 10.2, h[2] - c * B); t.set(h[0] + s * 12, tall ? 3 : 5.7, h[2] + c * 12); p.x = clamp(p.x, -2.5, 86.5); p.z = clamp(p.z, 10.5, 60.200);
+    // come and go through the glass, over the plastic rim, then settle in behind the snake
+    const o = 1 - smooth(.5, 1, dive); p.y += 30 * o; p.z = mix(p.z, Math.min(p.z, 40), smooth(0, 1, o)); }
   if (state === 'omen') t.y += 7.5 * smooth(.15, 1.1, since);
   return pose;
 }
@@ -162,8 +164,8 @@ function frame(dt) {
   for (const o of Object.values(phone.keys)) { const q = o.userData, to = q.held > now ? -.62 : 0; q.v += ((to - q.down) * 2600 - q.v * 62) * dt; q.down += q.v * dt; o.position.z = q.down; }
   phone.updateMatrixWorld(true); const M = g.matrixWorld, e = M.elements; U.w2l.value.copy(M).invert(); U.toRoom.value.set(e[0] / .375, e[4] / .375, e[8] / .375, e[1] / .375, e[5] / .375, e[9] / .375, e[2] / .375, e[6] / .375, e[10] / .375); v1.copy(U.sunRoom.value); U.sunW.value.set(v1.x * e[0] + v1.y * e[1] + v1.z * e[2], v1.x * e[4] + v1.y * e[5] + v1.z * e[6], v1.x * e[8] + v1.y * e[9] + v1.z * e[10]).normalize();
   // world
-  const omen = state === 'omen' ? smooth(0, .5, since) : 0; U.glass.value = 1 - .85 * omen; if (state === 'omen') letterTo(); world.update(dt, { rise, game: rise > .002 ? game : null, buzz: omen, t: now }); quake = Math.max(quake * Math.exp(-dt * 7), omen * .42);
-  if (game?.kind === 'snake' && world.headYaw !== undefined && dive > .9) { const y = state === 'omen' ? Math.PI : [Math.PI, Math.PI / 2, 0, -Math.PI / 2][game.dir]; const dy = ((y - cy + Math.PI * 5) % (Math.PI * 2)) - Math.PI; cy += dy * (1 - Math.exp(-dt * (calm ? 2.6 : 5.6))); } else if (dive < .5) cy = Math.PI;
+  const omen = state === 'omen' ? smooth(0, .5, since) : 0; U.glass.value = 1 - .85 * omen; if (state === 'omen') letterTo(); world.update(dt, { rise, game, buzz: omen, t: now }); quake = Math.max(quake * Math.exp(-dt * 7), omen * .42);
+  if (game?.kind === 'snake' && world.headYaw !== undefined && dive > .9) { const y = state === 'omen' ? Math.PI : [Math.PI, Math.PI / 2, 0, -Math.PI / 2][game.dir]; const dy = ((y - cy + Math.PI * 5) % (Math.PI * 2)) - Math.PI; cy += dy * (1 - Math.exp(-dt * (calm ? 2.6 : 5.6))); } else if (!want) cy += (((Math.PI - cy + Math.PI * 5) % (Math.PI * 2)) - Math.PI) * (1 - Math.exp(-dt * 5));   // straighten up on the way out
   // camera: one continuous move. Distance shrinks geometrically, so the approach feels steady all the way through the glass.
   const s1 = .05, mk = 1 - Math.exp(-dt * 4); mouse.sx += (mouse.x - mouse.sx) * mk; mouse.sy += (mouse.y - mouse.sy) * mk; const tall = cam.aspect < .8, hf = calm ? 0 : 1;
   const hp = v1.copy(SHOT.pos), ht = v2.copy(HERO.aim); hp.x += (mouse.sx * 5 + Math.sin(now * .31) * .8) * hf; hp.y += (-mouse.sy * 3 + Math.sin(now * .23) * .6) * hf; frame.n = (frame.n ?? 0) + ((state === 'menu' ? 0 : 1) - (frame.n ?? 0)) * (1 - Math.exp(-dt * 2.2));
