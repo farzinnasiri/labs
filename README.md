@@ -18,8 +18,9 @@ These five were made by OpenAI’s Astra 6.3 in Codex, on persistent mode, one a
 | [![Gravity Belongs to You](gravity-belongs-to-you/screenshots/duck.jpg)](gravity-belongs-to-you) | **[Gravity Belongs to You](gravity-belongs-to-you)**<br>Hold the mouse and a tidy room falls into your cursor. Keep holding.<br>[Open it](https://labs.farzin.space/gravity-belongs-to-you/) |
 | [![I Accidentally Started a Religion](accidental-religion/screenshots/arrival.jpg)](accidental-religion) | **[I Accidentally Started a Religion](accidental-religion)**<br>Three thousand tiny people have noticed your cursor. Somebody was hopping at the time.<br>[Open it](https://labs.farzin.space/accidental-religion/) |
 | [![A Moment Ago](a-moment-ago/screenshots/steam.jpg)](a-moment-ago) | **[A Moment Ago](a-moment-ago)**<br>A bathroom mirror, white with steam. Wipe it with your hand.<br>[Open it](https://labs.farzin.space/a-moment-ago/) |
+| [![The Great Raindrop Race](great-raindrop-race/screenshots/hand.jpg)](great-raindrop-race) | **[The Great Raindrop Race](great-raindrop-race)**<br>A rainy evening in the back seat. Wipe the window with your hand, and watch it rain again.<br>[Open it](https://labs.farzin.space/great-raindrop-race/) |
 
-These four were made by Anthropic’s Opus 5.6 on high reasoning, one agent per project.
+These five were made by Anthropic’s Opus 5.6, one agent per project, the first four on high reasoning.
 
 ## Run one
 
