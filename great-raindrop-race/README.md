@@ -1,43 +1,41 @@
 # The Great Raindrop Race
 
-You are in the back seat on a rainy evening, and there is nothing to do but watch the window. Pick a raindrop. Another one is already racing it to the bottom.
+You are in the back seat on a rainy evening. The window is full of drops, and somewhere behind them is a city.
 
-**[Play it](https://labs.farzin.space/great-raindrop-race/)**
+**[Open it](https://labs.farzin.space/great-raindrop-race/)**
 
-![Drops running down a car window in the evening](screenshots/window.jpg)
+![A hand wiping the rain off a car window in the evening](screenshots/hand.jpg)
 
-![A line drawn with a finger in the mist on the inside](screenshots/playground.jpg)
+![Drops on the same window, with the lights of the street in them](screenshots/window.jpg)
 
-Click or tap a drop near the top. The first one to reach the rubber seal wins. If the two meet on the way they become one drop, and nobody loses. Move the mouse, or tap, for the other ways to play:
-
-- **Playground:** knock on the glass to loosen drops, and draw in the mist on the inside.
-- **Two players:** one picks, then the other.
-
-Nobody decides who wins. Each drop sticks, slips, swallows others and loses water to its own trail, and the race is whatever comes of that. So some races are close and some are not.
+Press and drag, with a mouse or a finger, and a hand wipes the glass. Let go and it rains again.
 
 ## Filming it
 
-Add these to the address. The same seed in the same shape is the same race every time.
+Add these to the address. The same seed in the same shape is the same evening every time, and the hand comes by itself.
 
 | | |
 | --- | --- |
-| [`?demo=1&capture=16:9`](https://labs.farzin.space/great-raindrop-race/?demo=1&capture=16:9) | 1920 × 1080. The lead changes a second before the end. |
-| [`?demo=1&capture=9:16`](https://labs.farzin.space/great-raindrop-race/?demo=1&capture=9:16) | 1080 × 1920. Three changes of lead in ten seconds. |
-| [`?demo=1&capture=4:5`](https://labs.farzin.space/great-raindrop-race/?demo=1&capture=4:5) | 1080 × 1350. Decided in the last second. |
-| `&seed=76` | Another evening. For 16:9 also try 42, 55 and 76; for 9:16, 51; for 4:5, 35. |
-| `&from=52` | Where in the 90-second ride to begin. The seeds above are for 52. |
+| [`?demo=1&capture=16:9`](https://labs.farzin.space/great-raindrop-race/?demo=1&capture=16:9) | 1920 × 1080 |
+| [`?demo=1&capture=9:16`](https://labs.farzin.space/great-raindrop-race/?demo=1&capture=9:16) | 1080 × 1920 |
+| [`?demo=1&capture=4:5`](https://labs.farzin.space/great-raindrop-race/?demo=1&capture=4:5) | 1080 × 1350 |
+| `&seed=5` | Another window. |
+| `&from=60` | Where in the 90-second ride to begin. |
+| `&still` | No hand until you bring yours. |
 
-Without `demo`, it waits for you to pick. **R** starts and stops a recording with sound, **D** opens a panel with the rain, the glass and the camera, and **space** starts a race by itself.
-
-`node tools/seeds.mjs 16:9 1 200` plays two hundred evenings and lists the close ones. A change to `src/sim.js` changes every race, so look for new seeds after one.
+**R** starts and stops a recording with sound, **M** mutes, and **D** opens a panel with the rain, the glass and the camera.
 
 ## How it is made
 
-The street is real: a filmed night ride through Shinagawa in Tokyo, regraded to dusk. Its blur is made beforehand in `tools/footage.py`, from real light values, so the lamps spread into discs. The water is not in the film. It is simulated in `src/sim.js` in millimetres, and each drop bends the sharp street behind it, upside down, as real ones do. The drops you hear on the glass are a recording. The roof, the tyres, the engine, the indicator and the knocks are made by the code and follow the ride.
+The water is simulated in `src/water.js`, in millimetres. Drops big enough to matter are made of small parcels that press apart and pull together, so they touch, join, stretch and split by themselves. Small drops hold on to the glass and big ones run, because what holds a drop grows with its edge and what pulls it down grows with its volume. Water only moves around: rain brings it, and the hand and the seal at the bottom take it.
+
+Each frame, `src/render.js` works out the surface that tension would give that water, and bends the street through it. That is why the lights are upside down in the drops, as they are in real ones. The street is real too: a filmed night ride through Shinagawa in Tokyo, regraded to dusk and blurred beforehand in `tools/footage.py`.
+
+The hand is a photograph, cut out in `tools/hand.py` and lit by the street. It does not bend its fingers. The rain you hear is made of single drops by `tools/sound.py`, some of them from a recording.
 
 See [CREDITS.md](CREDITS.md).
 
-**Stack:** WebGL 2, GLSL, Web Audio, JavaScript, Vite. Python, OpenCV and ffmpeg for the film.
+**Stack:** WebGL 2, GLSL, Web Audio, JavaScript, Vite. Python, OpenCV and ffmpeg for the film, the hand and the sound.
 
 **Made by** Opus 5.6.
 

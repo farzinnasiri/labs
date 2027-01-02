@@ -1,6 +1,6 @@
 // The hidden panel. Press D.
 const ROWS = [
-  ['settings', 'rain', 'Rain', 0, 4], ['settings', 'density', 'Drops at the start', 0.2, 2], ['settings', 'adhesion', 'Adhesion', 0.2, 2.5], ['settings', 'airflow', 'Airflow', 0, 3], ['settings', 'gravity', 'Gravity', 0, 2.5], ['settings', 'tilt', 'Glass angle', 20, 90], ['settings', 'vehicle', 'Vehicle speed', 0, 2],
+  ['settings', 'rain', 'Rain', 0, 5], ['settings', 'size', 'Size of the rain', 0.5, 1.6], ['settings', 'adhesion', 'Adhesion', 0.2, 2.5], ['settings', 'cohesion', 'Cohesion', 0.3, 1.8], ['settings', 'gravity', 'Gravity', 0, 2.5], ['settings', 'airflow', 'Airflow', 0, 4], ['settings', 'vehicle', 'Vehicle speed', 0, 2],
   ['look', 'refraction', 'Refraction', 0.2, 2], ['look', 'exposure', 'Exposure', 0.3, 3], ['look', 'bokeh', 'Bokeh', 0, 3], ['look', 'bloom', 'Bloom', 0, 4], ['look', 'grain', 'Noise', 0, 3], ['look', 'grime', 'Dirt', 0, 3], ['look', 'condensation', 'Condensation', 0, 2], ['look', 'camera', 'Camera movement', 0, 4],
 ];
 export class Panel {

@@ -28,6 +28,7 @@ export function kit(gl) {
   };
   const drop = (t) => { if (t) { gl.deleteTexture(t.t); gl.deleteFramebuffer(t.f); } };
   const mips = (t) => { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.generateMipmap(gl.TEXTURE_2D); };
+  const photo = (source) => { const t = gl.createTexture(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); wrap(t, true); gl.generateMipmap(gl.TEXTURE_2D); return { t }; };
   const picture = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); wrap(t); return { t }; };
   const load = (p, source) => { gl.bindTexture(gl.TEXTURE_2D, p.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source); };
   // instances of a quad: `parts` floats per attribute
@@ -36,5 +37,5 @@ export function kit(gl) {
     let o = 0; parts.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, stride * 4, o * 4); gl.vertexAttribDivisor(i, 1); o += n; });
     return { data, stride, max, draw(n) { if (!n) return; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, data, 0, n * stride); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); } };
   };
-  return { program, use, into, fill, target, drop, mips, picture, load, swarm };
+  return { program, use, into, fill, target, drop, mips, picture, photo, load, swarm };
 }
